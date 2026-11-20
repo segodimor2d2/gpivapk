@@ -565,7 +565,9 @@ class PlayerViewModel(
         }
     }
 
-    fun currentFilePath(): String? = selectedUri?.let(::resolveFilePath)
+    fun currentFolderPath(): String? = selectedUri?.let { uri ->
+        displayFilePath(uri).trimEnd('/') + "/"
+    }
 
     private fun resolveFilePath(uri: Uri): String =
         if (uri.scheme == "file") uri.path ?: uri.toString()

@@ -51,9 +51,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun copyCurrentFilePath() {
-        val path = viewModel.currentFilePath() ?: return
+        val path = viewModel.currentFolderPath() ?: return
         getSystemService(ClipboardManager::class.java)
-            .setPrimaryClip(ClipData.newPlainText("Caminho do arquivo", path))
+            .setPrimaryClip(ClipData.newPlainText("Caminho da pasta", path))
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             showNotice("Caminho copiado.")
         }
