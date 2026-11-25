@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToLong
 
@@ -67,7 +68,27 @@ class PlayerViewModel(
 
     private var pickerVideoLoaded = false
 
+    private class MoveDestination(val sourceDirectory: File, val directory: File)
+
+    private var moveDestination: MoveDestination? = null
+    private var moveDirectoryCheck: Job? = null
+
     private var selectedUri: Uri? = null
+        set(uri) {
+            if (field == uri) return
+            field = uri
+            val destination = moveDestination ?: return
+            if (uri == null) return
+            val previousCheck = moveDirectoryCheck
+            moveDirectoryCheck = viewModelScope.launch {
+                previousCheck?.join()
+                if (moveDestination !== destination) return@launch
+                val directory = localParentDirectory(uri)
+                if (moveDestination === destination && directory != destination.sourceDirectory) {
+                    moveDestination = null
+                }
+            }
+        }
 
     fun currentFileUri(): Uri? = selectedUri
 
@@ -917,24 +938,35 @@ class PlayerViewModel(
     private fun moveToTrash(uri: Uri): Boolean =
         trashManager.moveToTrash(uri)
 
-    suspend fun localParentDirectory(uri: Uri): java.io.File? = withContext(Dispatchers.IO) {
+    private suspend fun localParentDirectory(uri: Uri): File? = withContext(Dispatchers.IO) {
         folderRepository.findLocalFile(uri)?.parentFile
     }
 
-    suspend fun moveCurrentFile(uri: Uri, directory: java.io.File): String {
+    suspend fun initialMoveDirectory(uri: Uri): File? {
+        moveDirectoryCheck?.join()
+        val sourceDirectory = localParentDirectory(uri)
+        val destination = moveDestination
+        return if (destination != null && destination.sourceDirectory == sourceDirectory &&
+            withContext(Dispatchers.IO) { destination.directory.isDirectory && destination.directory.canRead() }
+        ) destination.directory else sourceDirectory
+    }
+
+    suspend fun moveCurrentFile(uri: Uri, directory: File): String {
         if (selectedUri != uri) return "O arquivo aberto mudou. Selecione o destino novamente."
         val result = withContext(Dispatchers.IO) {
             runCatching {
                 val source = folderRepository.findLocalFile(uri)
                     ?: error("Não foi possível acessar o arquivo local.")
-                com.rec.gpiv.data.LocalFileMover.move(source, directory)
+                val sourceDirectory = requireNotNull(source.parentFile)
+                com.rec.gpiv.data.LocalFileMover.move(source, directory) to sourceDirectory
             }
         }
-        val destination = result.getOrElse {
+        val (destination, sourceDirectory) = result.getOrElse {
             return "Não foi possível mover: ${it.message}"
         }
         fileTags.remove(uri.toString())
         if (selectedUri == uri) {
+            moveDestination = MoveDestination(sourceDirectory, directory)
             player.pause()
             val next = fileList.remove(uri)
             selectedUri = null

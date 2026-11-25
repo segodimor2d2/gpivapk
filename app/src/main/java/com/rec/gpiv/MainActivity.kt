@@ -162,8 +162,9 @@ class MainActivity : ComponentActivity() {
     private fun showInitialStorageBrowser() {
         val source = moveSource
         lifecycleScope.launch {
-            val directory = source?.let { viewModel.localParentDirectory(it) } ?: browserDirectory
+            val directory = source?.let { viewModel.initialMoveDirectory(it) } ?: browserDirectory
             if (source != moveSource || isFinishing || isDestroyed) return@launch
+            if (source != null && source != viewModel.currentFileUri()) return@launch
             showStorageBrowser(directory)
         }
     }
