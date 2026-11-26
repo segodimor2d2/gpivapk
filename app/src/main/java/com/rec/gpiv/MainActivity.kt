@@ -59,6 +59,33 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun openCurrentFolderInRecExplorer() {
+        val root = Environment.getExternalStorageDirectory().absolutePath
+        val folder = viewModel.currentLocalFolder()?.absolutePath
+        val relativePath = when {
+            folder == root -> ""
+            folder != null && folder.startsWith("$root/") -> folder.removePrefix("$root/")
+            else -> null
+        }
+        if (relativePath == null) {
+            showNotice("O REC Explorer abre pastas do armazenamento interno.")
+            return
+        }
+
+        val uri = DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents",
+            "primary:$relativePath"
+        )
+        try {
+            startActivity(Intent("com.rec.recexplorer.action.OPEN_FOLDER").apply {
+                setPackage("com.rec.recexplorer")
+                setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
+            })
+        } catch (_: ActivityNotFoundException) {
+            showNotice("O REC Explorer não está disponível para abrir a pasta.")
+        }
+    }
+
     private fun shareCurrentFile() {
         val currentUri = viewModel.currentFileUri()
         if (currentUri == null) {
@@ -238,9 +265,7 @@ class MainActivity : ComponentActivity() {
                         onOpenVideo = {
                             openStorageBrowser()
                         },
-                        onOpenFolder = {
-                            openStorageBrowser()
-                        },
+                        onOpenFolder = ::openCurrentFolderInRecExplorer,
                         onRefreshFiles = viewModel::refreshFiles,
                         onShareFile = ::shareCurrentFile,
                         onCopyFilePath = ::copyCurrentFilePath,

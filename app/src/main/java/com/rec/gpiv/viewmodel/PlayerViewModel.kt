@@ -590,6 +590,11 @@ class PlayerViewModel(
         displayFilePath(uri).trimEnd('/') + "/"
     }
 
+    fun currentLocalFolder(): File? = selectedUri?.let { uri ->
+        val path = File(resolveFilePath(uri))
+        if (path.isAbsolute) path.parentFile else null
+    }
+
     private fun resolveFilePath(uri: Uri): String =
         if (uri.scheme == "file") uri.path ?: uri.toString()
         else if (uri.authority == "com.android.externalstorage.documents") {

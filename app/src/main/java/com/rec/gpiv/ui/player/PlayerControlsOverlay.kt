@@ -1179,6 +1179,14 @@ fun PlayerControlsOverlay(
                     )
 
                     StatusText(
+                        text = "op",
+                        modifier = Modifier.clickable(
+                            enabled = uiState.filename != null,
+                            onClick = onOpenFolder
+                        )
+                    )
+
+                    StatusText(
                         text = "ff",
                         backgroundColor =
                             if (controlSubRowA) {
