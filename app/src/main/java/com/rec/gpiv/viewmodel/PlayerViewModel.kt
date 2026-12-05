@@ -670,6 +670,7 @@ class PlayerViewModel(
                       val frame =
                           (event.position * videoFps)
                               .roundToLong()
+                      val frameChanged = frame != _uiState.value.currentFrame
 
                       frameSyncPending = false
 
@@ -678,6 +679,10 @@ class PlayerViewModel(
                               position = event.position,
                               currentFrame = frame
                           )
+
+                      if (keyframeCounterEnabled && frameChanged) {
+                          updatePreviousKeyframeCounter(frame)
+                      }
 
                       if (markerController.onPositionChanged(event.position)) {
                           println(

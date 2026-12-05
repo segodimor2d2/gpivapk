@@ -1,7 +1,7 @@
 #include <jni.h>
 #include <android/log.h>
 
-#include "mpv_context.h"
+#include "mpv_context_mpv.h"
 
 #include <string>
 
@@ -150,6 +150,10 @@ Java_com_rec_gpiv_player_MpvNative_nativeFrameBackward(
             "JNI: nativeFrameBackward() -> contexto inválido"
         );
 
+        return;
+    }
+
+    if (frames > 0 && mpv_context_seek_last_frame_if_at_start(context->mpv)) {
         return;
     }
 

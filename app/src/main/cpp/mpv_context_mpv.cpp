@@ -32,6 +32,22 @@
 #define PROPERTY_FRAME_NUMBER 5
 #define PROPERTY_VIDEO_FPS 6
 
+bool mpv_context_seek_last_frame_if_at_start(mpv_handle* mpv)
+{
+    double position = 0.0;
+    if (mpv_get_property(mpv, "time-pos", MPV_FORMAT_DOUBLE, &position) < 0 ||
+        position > 0.0) {
+        return false;
+    }
+
+    int paused = 1;
+    mpv_set_property(mpv, "pause", MPV_FORMAT_FLAG, &paused);
+    const char* command[] = {"seek", "100", "absolute-percent+exact", nullptr};
+    int status = mpv_command(mpv, command);
+    LOGI("JNI: seek to last frame -> %d", status);
+    return status >= 0;
+}
+
 bool mpv_context_mpv_configure(
     MpvContext* context
 )

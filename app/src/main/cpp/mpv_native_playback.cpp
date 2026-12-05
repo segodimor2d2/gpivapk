@@ -1,7 +1,7 @@
 #include <jni.h>
 #include <android/log.h>
 
-#include "mpv_context.h"
+#include "mpv_context_mpv.h"
 #include "mpv_context_stream.h"
 
 #include <string>
@@ -87,6 +87,10 @@ Java_com_rec_gpiv_player_MpvNative_nativeSeekBackward(
         static_cast<void*>(context),
         seconds
     );
+
+    if (seconds > 0.0 && mpv_context_seek_last_frame_if_at_start(context->mpv)) {
+        return;
+    }
 
     std::string amount =
         std::to_string(-seconds);
