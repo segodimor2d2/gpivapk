@@ -212,14 +212,33 @@ fun PlayerControlsOverlay(
 
                 }
 
-                StatusText(
-                    text = uiState.filename ?: "+ + +",
-                    maxLines = 2,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenVideo() }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement =
+                        Arrangement.spacedBy(
+                            10.dp,
+                            Alignment.CenterHorizontally
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+
+                    StatusText(
+                        text = "prev",
+                        modifier = Modifier.clickable { }
+                    )
+
+                    StatusText(
+                        text = uiState.filename ?: "+ + +",
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .clickable { onOpenVideo() }
+                    )
+
+                    StatusText(
+                        text = "next",
+                        modifier = Modifier.clickable { }
+                    )
+                }
 
                 if (controlSubRowD) {
 
