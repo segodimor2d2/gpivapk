@@ -14,6 +14,7 @@ import com.rec.gpiv.data.FolderRepository
 import com.rec.gpiv.player.FileEligibility
 import com.rec.gpiv.player.FileItem
 import com.rec.gpiv.player.FileList
+import com.rec.gpiv.player.LocalFolderFiles
 import com.rec.gpiv.player.MpvNative
 import com.rec.gpiv.player.MpvPlayer
 import com.rec.gpiv.player.PlayerEvent
@@ -545,6 +546,7 @@ class PlayerViewModel(
     }
 
     private var incomingFileJob: Job? = null
+    private var folderNavigationJob: Job? = null
 
     fun onVideoSelected(uri: Uri) = handleIncomingUri(uri)
 
@@ -554,11 +556,33 @@ class PlayerViewModel(
         includeSubfolders: Boolean = false,
         maxFilesPerSubfolder: Int? = null
     ) {
+        folderNavigationJob?.cancel()
         incomingFileJob?.cancel()
         fileList.loadFromDirectory(directory, includeSubfolders, maxFilesPerSubfolder)
         _uiState.update { it.copy(fileTag = null, tags = emptyList(), fileIndex = -1, fileCount = fileList.size()) }
         reloadTags()
         if (selectedFile != null) load(Uri.fromFile(selectedFile)) else firstFile()
+    }
+
+    fun openAdjacentFolder(offset: Int) {
+        val folderUri = fileList.getTagFolderUri()?.takeIf { it.scheme == "file" } ?: return
+        val directory = File(folderUri.path ?: return)
+        val parent = directory.parentFile ?: return
+
+        folderNavigationJob?.cancel()
+        folderNavigationJob = viewModelScope.launch {
+            val destination = withContext(Dispatchers.IO) {
+                val siblings = parent.listFiles().orEmpty()
+                    .filter { it.isDirectory && it.canRead() }
+                    .sortedWith(LocalFolderFiles.browserOrder)
+                val index = siblings.indexOf(directory)
+                if (index >= 0) siblings.getOrNull(index + offset) else null
+            }
+            if (destination != null && fileList.getTagFolderUri() == folderUri) {
+                folderNavigationJob = null
+                onLocalFolderSelected(destination)
+            }
+        }
     }
 
     fun refreshFiles() {
@@ -629,6 +653,7 @@ class PlayerViewModel(
     }
 
     fun onFolderSelected(uri: Uri) {
+        folderNavigationJob?.cancel()
         incomingFileJob?.cancel()
         folderRepository.saveFolder(uri)
         loadFolder(uri)
@@ -636,6 +661,7 @@ class PlayerViewModel(
     }
 
     fun handleIncomingUri(uri: Uri) {
+        folderNavigationJob?.cancel()
         incomingFileJob?.cancel()
         incomingFileJob = viewModelScope.launch {
             val localFile = withContext(Dispatchers.IO) { folderRepository.findLocalFile(uri) }

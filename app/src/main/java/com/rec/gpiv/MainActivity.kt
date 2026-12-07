@@ -33,6 +33,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.rec.gpiv.player.LocalFolderFiles
 import com.rec.gpiv.ui.player.PlayerScreen
 import com.rec.gpiv.ui.browser.showTerminalFileBrowser
 import com.rec.gpiv.ui.browser.TerminalFileBrowserDialog
@@ -204,7 +205,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val entries = withContext(Dispatchers.IO) {
                 directory.listFiles()?.toList()
-                    ?.sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() })
+                    ?.sortedWith(LocalFolderFiles.browserOrder)
             }
             if (isFinishing || isDestroyed) return@launch
             if (entries == null) {
@@ -283,6 +284,8 @@ class MainActivity : ComponentActivity() {
                         onStartSelectedAhp = viewModel::startSelectedAhp,
                         onRenameSelectedThumbnails = viewModel::renameSelectedThumbnails,
                         onPreviousFile = viewModel::previousFile,
+                        onPreviousFolder = { viewModel.openAdjacentFolder(-1) },
+                        onNextFolder = { viewModel.openAdjacentFolder(1) },
                         onFirstFile = viewModel::firstFile,
                         onLastFile = viewModel::lastFile,
                         onJumpFilesBackward = viewModel::jumpFilesBackward,

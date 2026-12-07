@@ -36,6 +36,8 @@ fun PlayerScreen(
     onRenameSelectedThumbnails: () -> Unit,
 
     onPreviousFile: () -> Unit,
+    onPreviousFolder: () -> Unit,
+    onNextFolder: () -> Unit,
     onFirstFile: () -> Unit,
     onLastFile: () -> Unit,
     onJumpFilesBackward: () -> Unit,
@@ -170,6 +172,8 @@ fun PlayerScreen(
                 onMoveFile = onMoveFile,
                 onOpenThumbnails = onOpenThumbnails,
                 onPreviousFile = onPreviousFile,
+                onPreviousFolder = onPreviousFolder,
+                onNextFolder = onNextFolder,
                 onFirstFile = onFirstFile,
                 onLastFile = onLastFile,
                 onJumpFilesBackward = onJumpFilesBackward,

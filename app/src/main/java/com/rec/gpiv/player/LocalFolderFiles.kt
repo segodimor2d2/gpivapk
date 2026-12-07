@@ -4,6 +4,8 @@ import java.io.File
 
 /** Arquivos da pasta e, opcionalmente, de suas subpastas imediatas. */
 object LocalFolderFiles {
+    val browserOrder = compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase() }
+
     fun list(directory: File, includeSubfolders: Boolean, maxFilesPerSubfolder: Int? = null): List<File> {
         val entries = directory.listFiles().orEmpty().toList()
         val children = if (includeSubfolders && maxFilesPerSubfolder != null) {

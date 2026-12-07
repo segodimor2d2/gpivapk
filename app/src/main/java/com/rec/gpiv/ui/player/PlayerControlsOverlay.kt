@@ -45,6 +45,8 @@ fun PlayerControlsOverlay(
     onMoveFile: () -> Unit,
     onOpenThumbnails: () -> Unit,
     onPreviousFile: () -> Unit,
+    onPreviousFolder: () -> Unit,
+    onNextFolder: () -> Unit,
     onFirstFile: () -> Unit,
     onLastFile: () -> Unit,
     onJumpFilesBackward: () -> Unit,
@@ -222,10 +224,6 @@ fun PlayerControlsOverlay(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
 
-                    StatusText(
-                        text = "prev",
-                        modifier = Modifier.clickable { }
-                    )
 
                     StatusText(
                         text = uiState.filename ?: "+ + +",
@@ -234,10 +232,6 @@ fun PlayerControlsOverlay(
                             .clickable { onOpenVideo() }
                     )
 
-                    StatusText(
-                        text = "next",
-                        modifier = Modifier.clickable { }
-                    )
                 }
 
                 if (controlSubRowD) {
@@ -573,24 +567,33 @@ fun PlayerControlsOverlay(
                                 )
                         ) {
 
-                            CompactButton(
-                                text = "+10",
-                                onClick = onJumpFilesForward
-                            )
 
-                            CompactButton(
-                                text = "-10",
-                                onClick = onJumpFilesBackward
-                            )
-
-                            CompactButton(
+                            StatusText(
                                 text = "S",
-                                onClick = onFirstFile
+                                modifier = Modifier.clickable(onClick = onFirstFile)
                             )
 
-                            CompactButton(
+                            StatusText(
                                 text = "E",
-                                onClick = onLastFile
+                                modifier = Modifier.clickable(onClick = onLastFile)
+                            )
+
+                            StatusText(
+                                text = "++",
+                                modifier = Modifier.clickable(onClick = onJumpFilesForward)
+                            )
+
+                            StatusText(
+                                text = "--",
+                                modifier = Modifier.clickable(onClick = onJumpFilesBackward)
+                            )
+                            StatusText(
+                                text = "N",
+                                modifier = Modifier.clickable(onClick = onNextFolder)
+                            )
+                            StatusText(
+                                text = "P",
+                                modifier = Modifier.clickable(onClick = onPreviousFolder)
                             )
                         }
 
@@ -988,6 +991,7 @@ fun PlayerControlsOverlay(
                             )
                         }
 
+
                         CompactButton(
                             text = "+",
                             onClick = onNextFile
@@ -997,6 +1001,8 @@ fun PlayerControlsOverlay(
                             text = "-",
                             onClick = onPreviousFile
                         )
+
+
                         if (uiState.tagsEnabled) {
 
                             StatusText(
@@ -1027,32 +1033,24 @@ fun PlayerControlsOverlay(
                     ) {
 
 
-                        CompactButton(
+                        StatusText(
                             text = "<<",
-                            onClick = {
-                                onSeekBackward(SEEK_SECONDS)
-                            }
+                            modifier = Modifier.clickable(onClick = { onSeekBackward(SEEK_SECONDS) })
                         )
 
-                        CompactButton(
+                        StatusText(
                             text = ">>",
-                            onClick = {
-                                onSeekForward(SEEK_SECONDS)
-                            }
+                            modifier = Modifier.clickable(onClick = { onSeekForward(SEEK_SECONDS) })
                         )
 
-                        CompactButton(
+                        StatusText(
                             text = "<=",
-                            onClick = {
-                                onFrameBackward(SEEK_FRAMES_PLUS)
-                            }
+                            modifier = Modifier.clickable(onClick = { onFrameBackward(SEEK_FRAMES_PLUS) })
                         )
 
-                        CompactButton(
+                        StatusText(
                             text = "=>",
-                            onClick = {
-                                onFrameForward(SEEK_FRAMES_PLUS)
-                            }
+                            modifier = Modifier.clickable(onClick = { onFrameForward(SEEK_FRAMES_PLUS) })
                         )
                     }
 
