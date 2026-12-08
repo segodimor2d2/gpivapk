@@ -63,7 +63,8 @@ class PlayerControls(
                 brightness = 0.0,
                 contrast = 0.0,
                 gamma = 0.0,
-                saturation = 0.0
+                saturation = 0.0,
+                grados = 0
             )
         )
     }
