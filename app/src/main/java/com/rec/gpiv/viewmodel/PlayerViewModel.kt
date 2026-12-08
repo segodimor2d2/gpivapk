@@ -199,6 +199,11 @@ class PlayerViewModel(
     val uiState: StateFlow<PlayerUiState> =
         _uiState.asStateFlow()
 
+    fun adjustVelocidade(step: Double) {
+        val state = _uiState.updateAndGet { it.copy(velocidade = it.velocidade + step) }
+        mpvNative.setPlaybackSpeed(state.velocidade)
+    }
+
     fun adjustGrados(step: Int) {
         val state = _uiState.updateAndGet { it.copy(grados = (it.grados + step).mod(360)) }
         mpvNative.setPreviewRotation(state.grados)

@@ -70,6 +70,7 @@ fun PlayerControlsOverlay(
     onSetScreenshotMethod: (String) -> Unit,
     onRotate: () -> Unit,
     onAdjustGrados: (Int) -> Unit,
+    onAdjustVelocidade: (Double) -> Unit,
     onExportRotation: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onVolumeDown: () -> Unit,
@@ -993,6 +994,28 @@ fun PlayerControlsOverlay(
                         horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
                     ) {
 
+
+                        StatusText(
+                            text = "-vel",
+                            modifier = Modifier.clickable { onAdjustVelocidade(-0.25) }
+                        )
+
+                        StatusText(
+                            text = "vel %.2f".format(uiState.velocidade),
+                        )
+
+                        StatusText(
+                            text = "+vel",
+                            modifier = Modifier.clickable { onAdjustVelocidade(0.25) }
+                        )
+
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
                         StatusText(
                             text = "-",
                             modifier = Modifier.clickable { onAdjustGrados(-90) }
@@ -1229,18 +1252,6 @@ fun PlayerControlsOverlay(
                         }
                     )
 
-                    StatusText(
-                        text = "M",
-                        backgroundColor =
-                            if (controlSubRowE) {
-                                Color(0x9900994C)
-                            } else {
-                                Color.Transparent
-                            },
-                        modifier = Modifier.clickable {
-                            controlSubRowE = !controlSubRowE
-                        }
-                    )
 
                     StatusText(
                         text = "%",
@@ -1278,6 +1289,19 @@ fun PlayerControlsOverlay(
                                         GestureTool.SEEK
                                     }
                             }
+                    )
+
+                    StatusText(
+                        text = "M",
+                        backgroundColor =
+                            if (controlSubRowE) {
+                                Color(0x9900994C)
+                            } else {
+                                Color.Transparent
+                            },
+                        modifier = Modifier.clickable {
+                            controlSubRowE = !controlSubRowE
+                        }
                     )
 
                     StatusText(

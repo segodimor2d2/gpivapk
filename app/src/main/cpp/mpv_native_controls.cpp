@@ -12,6 +12,18 @@
 
 extern "C"
 JNIEXPORT void JNICALL
+Java_com_rec_gpiv_player_MpvNative_nativeSetPlaybackSpeed(
+    JNIEnv*, jobject, jlong handle, jdouble speed
+) {
+    auto* context = reinterpret_cast<MpvContext*>(handle);
+    if (!context || !context->mpv) return;
+
+    const int status = mpv_set_property(context->mpv, "speed", MPV_FORMAT_DOUBLE, &speed);
+    LOGI("JNI: playback speed %.2f -> %d (%s)", speed, status, mpv_error_string(status));
+}
+
+extern "C"
+JNIEXPORT void JNICALL
 Java_com_rec_gpiv_player_MpvNative_nativeSetVolume(
     JNIEnv* env,
     jobject thiz,

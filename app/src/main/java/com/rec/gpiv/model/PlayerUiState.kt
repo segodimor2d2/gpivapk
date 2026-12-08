@@ -46,6 +46,7 @@ data class PlayerUiState(
     val gamma: Double = 0.0,
     val saturation: Double = 0.0,
     val grados: Int = 0,
+    val velocidade: Double = 1.0,
     val rotationExportStatus: OperationStatus = OperationStatus.IDLE,
 )
 

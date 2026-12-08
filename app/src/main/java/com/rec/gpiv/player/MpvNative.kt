@@ -351,6 +351,14 @@ class MpvNative {
         )
     }
 
+    fun setPlaybackSpeed(speed: Double) {
+        if (speed !in 0.01..100.0) return
+        checkInitialized()
+        nativeSetPlaybackSpeed(nativeHandle, speed)
+    }
+
+    private external fun nativeSetPlaybackSpeed(handle: Long, speed: Double)
+
     fun setVolume(value: Double) {
         checkInitialized()
 

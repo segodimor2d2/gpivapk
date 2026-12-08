@@ -66,6 +66,7 @@ fun PlayerScreen(
 
     onRotate: () -> Unit,
     onAdjustGrados: (Int) -> Unit,
+    onAdjustVelocidade: (Double) -> Unit,
     onExportRotation: () -> Unit,
 
     onTogglePlayPause: () -> Unit,
@@ -199,6 +200,7 @@ fun PlayerScreen(
                 onSetScreenshotMethod = onSetScreenshotMethod,
                 onRotate = onRotate,
                 onAdjustGrados = onAdjustGrados,
+                onAdjustVelocidade = onAdjustVelocidade,
                 onExportRotation = onExportRotation,
                 onTogglePlayPause = onTogglePlayPause,
                 onVolumeDown = onVolumeDown,

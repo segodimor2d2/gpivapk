@@ -307,6 +307,7 @@ class MainActivity : ComponentActivity() {
                         onSetScreenshotMethod = viewModel::setScreenshotMethod,
                         onRotate = viewModel.mpvNative::rotateClockwise,
                         onAdjustGrados = viewModel::adjustGrados,
+                        onAdjustVelocidade = viewModel::adjustVelocidade,
                         onExportRotation = viewModel::exportRotation,
                         onTogglePlayPause = viewModel::togglePlayPause,
                         onSeekBackward = viewModel::seekBackward,
