@@ -222,6 +222,20 @@ Java_com_rec_gpiv_player_MpvNative_nativeResetView(
 
 extern "C"
 JNIEXPORT void JNICALL
+Java_com_rec_gpiv_player_MpvNative_nativeSetPreviewRotation(
+    JNIEnv*, jobject, jlong handle, jint degrees
+) {
+    auto* context = reinterpret_cast<MpvContext*>(handle);
+    if (!context || !context->mpv) return;
+
+    int64_t rotation = degrees;
+    const int status = mpv_set_property(context->mpv, "video-rotate", MPV_FORMAT_INT64, &rotation);
+    if (status >= 0) context->rotationGestureRemainder = 0.0;
+    LOGI("JNI: preview rotation %d -> %d (%s)", degrees, status, mpv_error_string(status));
+}
+
+extern "C"
+JNIEXPORT void JNICALL
 Java_com_rec_gpiv_player_MpvNative_nativeChangeRotation(
     JNIEnv* env,
     jobject thiz,

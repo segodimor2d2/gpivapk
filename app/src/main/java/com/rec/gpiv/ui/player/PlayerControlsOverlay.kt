@@ -69,6 +69,8 @@ fun PlayerControlsOverlay(
     onScreenshot: () -> Unit,
     onSetScreenshotMethod: (String) -> Unit,
     onRotate: () -> Unit,
+    onAdjustGrados: (Int) -> Unit,
+    onExportRotation: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onVolumeDown: () -> Unit,
     onVolumeUp: () -> Unit,
@@ -91,6 +93,7 @@ fun PlayerControlsOverlay(
     var controlSubRowB by remember { mutableStateOf(false) }
     var controlSubRowC by remember { mutableStateOf(false) }
     var controlSubRowD by remember { mutableStateOf(false) }
+    var controlSubRowE by remember { mutableStateOf(false) }
     var nextFileAfterTag by remember { mutableStateOf(false) }
     var taggedFileIndex by remember { mutableStateOf<Int?>(null) }
     var texto by remember { mutableStateOf("") }
@@ -651,6 +654,7 @@ fun PlayerControlsOverlay(
 
                             )
 
+
                             StatusText(
                                 text = "//",
                                 backgroundColor = if (cropEnabled) Color(0x9900994C) else Color.Transparent,
@@ -958,6 +962,35 @@ fun PlayerControlsOverlay(
                     }
                 }
 
+                if (controlSubRowE) {
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+                        StatusText(
+                            text = "-",
+                            modifier = Modifier.clickable { onAdjustGrados(-90) }
+                        )
+
+                        FeedbackButton(
+                            text = "${uiState.grados}°",
+                            status = uiState.rotationExportStatus,
+                            enabled = uiState.grados != 0,
+                            onClick = onExportRotation
+                        )
+
+                        StatusText(
+                            text = "+",
+                            modifier = Modifier.clickable { onAdjustGrados(90) }
+                        )
+
+
+                    }
+
+                }
+
 
 
 
@@ -1213,6 +1246,19 @@ fun PlayerControlsOverlay(
                             },
                         modifier = Modifier.clickable {
                             controlSubRowA = !controlSubRowA
+                        }
+                    )
+
+                    StatusText(
+                        text = "R",
+                        backgroundColor =
+                            if (controlSubRowE) {
+                                Color(0x9900994C)
+                            } else {
+                                Color.Transparent
+                            },
+                        modifier = Modifier.clickable {
+                            controlSubRowE = !controlSubRowE
                         }
                     )
 

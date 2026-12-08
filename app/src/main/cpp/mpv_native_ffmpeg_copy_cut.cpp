@@ -28,3 +28,21 @@ Java_com_rec_gpiv_player_MpvNative_nativeTestCopyCutFrames(
         return nullptr;
     }
 }
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_rec_gpiv_player_MpvNative_copyRotatedVideo(
+    JNIEnv* env, jobject, jint fd, jstring outputPath, jint degrees
+) {
+    const char* path = env->GetStringUTFChars(outputPath, nullptr);
+    if (!path) return JNI_FALSE;
+    jboolean result = JNI_FALSE;
+    try {
+        copyRotatedVideo(fd, path, degrees);
+        result = JNI_TRUE;
+    } catch (const std::exception& error) {
+        __android_log_print(ANDROID_LOG_ERROR, "GPIV_NATIVE", "FFmpeg ROT: %s", error.what());
+    }
+    env->ReleaseStringUTFChars(outputPath, path);
+    return result;
+}

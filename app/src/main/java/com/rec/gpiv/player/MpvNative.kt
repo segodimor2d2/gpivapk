@@ -469,6 +469,13 @@ class MpvNative {
         nativeRotateClockwise(nativeHandle)
     }
 
+    fun setPreviewRotation(degrees: Int) {
+        checkInitialized()
+        nativeSetPreviewRotation(nativeHandle, degrees)
+    }
+
+    private external fun nativeSetPreviewRotation(handle: Long, degrees: Int)
+
     fun changeRotation(amount: Double) {
         checkInitialized()
         nativeChangeRotation(nativeHandle, amount)
@@ -740,6 +747,8 @@ class MpvNative {
     private external fun nativeLoad(
         uri: String
     )
+
+    external fun copyRotatedVideo(fd: Int, outputPath: String, degrees: Int): Boolean
 
     private external fun nativeTestCopyCutFrames(
         fd: Int, frameA: Long, frameB: Long, positionA: Double, positionB: Double

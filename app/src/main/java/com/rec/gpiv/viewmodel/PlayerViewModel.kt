@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.io.File
@@ -198,6 +199,11 @@ class PlayerViewModel(
     val uiState: StateFlow<PlayerUiState> =
         _uiState.asStateFlow()
 
+    fun adjustGrados(step: Int) {
+        val state = _uiState.updateAndGet { it.copy(grados = (it.grados + step).mod(360)) }
+        mpvNative.setPreviewRotation(state.grados)
+    }
+
     private val thumbnailRepository = ThumbnailRepository(application.contentResolver, application.cacheDir)
     private var galleryJob: Job? = null
 
@@ -334,7 +340,7 @@ class PlayerViewModel(
 
     private val lisTags = mutableListOf<String>()
 
-    private enum class FeedbackOperation { SCREENSHOT_MPV, SCREENSHOT, CUT, COPY_CUT, MAKE_FOLDERS, MOVE_TAGS, THUMBNAILS }
+    private enum class FeedbackOperation { SCREENSHOT_MPV, SCREENSHOT, CUT, COPY_CUT, ROTATION, MAKE_FOLDERS, MOVE_TAGS, THUMBNAILS }
     private val feedbackTimers = mutableMapOf<FeedbackOperation, Job>()
 
     private fun setOperationStatus(operation: FeedbackOperation, status: OperationStatus) {
@@ -356,6 +362,7 @@ class PlayerViewModel(
                 FeedbackOperation.SCREENSHOT -> it.copy(screenshotStatus = status)
                 FeedbackOperation.CUT -> it.copy(cutStatus = status)
                 FeedbackOperation.COPY_CUT -> it.copy(copyCutStatus = status)
+                FeedbackOperation.ROTATION -> it.copy(rotationExportStatus = status)
                 FeedbackOperation.MAKE_FOLDERS -> it.copy(makeFoldersStatus = status)
                 FeedbackOperation.MOVE_TAGS -> it.copy(moveTagsStatus = status)
                 FeedbackOperation.THUMBNAILS -> it.copy(thumbnailStatus = status)
@@ -1385,6 +1392,35 @@ class PlayerViewModel(
                 } else {
                     state
                 }
+            }
+        }
+    }
+
+    fun exportRotation() {
+        val state = _uiState.value
+        if (state.grados == 0 || state.rotationExportStatus == OperationStatus.RUNNING) return
+        val source = selectedUri ?: return
+        val name = state.filename ?: return
+        val folder = if (source.scheme == "file") {
+            source.path?.let { File(it).parentFile }?.let(Uri::fromFile)
+        } else {
+            fileList.getCurrentTreeUri()
+        }
+        if (folder == null) {
+            setOperationStatus(FeedbackOperation.ROTATION, OperationStatus.ERROR)
+            return
+        }
+        setOperationStatus(FeedbackOperation.ROTATION, OperationStatus.RUNNING)
+        viewModelScope.launch {
+            try {
+                mediaExport.exportRotation(source, folder, name, state.grados, mpvNative::copyRotatedVideo)
+                if (fileList.getTagFolderUri() == folder) refreshFiles()
+                setOperationStatus(FeedbackOperation.ROTATION, OperationStatus.SUCCESS)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("PlayerViewModel", "Erro ao exportar mídia girada", e)
+                setOperationStatus(FeedbackOperation.ROTATION, OperationStatus.ERROR)
             }
         }
     }

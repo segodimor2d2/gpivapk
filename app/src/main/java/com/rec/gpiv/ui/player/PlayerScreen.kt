@@ -65,6 +65,8 @@ fun PlayerScreen(
     onSetScreenshotMethod: (String) -> Unit,
 
     onRotate: () -> Unit,
+    onAdjustGrados: (Int) -> Unit,
+    onExportRotation: () -> Unit,
 
     onTogglePlayPause: () -> Unit,
     onVolumeDown: () -> Unit,
@@ -196,6 +198,8 @@ fun PlayerScreen(
                 onScreenshot = { onScreenshot(crop) },
                 onSetScreenshotMethod = onSetScreenshotMethod,
                 onRotate = onRotate,
+                onAdjustGrados = onAdjustGrados,
+                onExportRotation = onExportRotation,
                 onTogglePlayPause = onTogglePlayPause,
                 onVolumeDown = onVolumeDown,
                 onVolumeUp = onVolumeUp,

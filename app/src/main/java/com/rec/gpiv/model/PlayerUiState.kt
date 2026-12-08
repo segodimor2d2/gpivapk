@@ -45,6 +45,8 @@ data class PlayerUiState(
     val contrast: Double = 0.0,
     val gamma: Double = 0.0,
     val saturation: Double = 0.0,
+    val grados: Int = 0,
+    val rotationExportStatus: OperationStatus = OperationStatus.IDLE,
 )
 
 data class FrameMarker(

@@ -2,10 +2,13 @@
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavutil/display.h>
 }
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <vector>
 #include <stdexcept>
 #include <unistd.h>
 
@@ -177,4 +180,86 @@ AccurateCutResult copyCutAtKeyframes(int fd, const std::string& outputPath,
     check(av_write_trailer(s.output), "write trailer");
     s.complete = true;
     return {start, end, tb.num, tb.den};
+}
+
+
+void copyRotatedVideo(int fd, const std::string& outputPath, int degrees) {
+    if (degrees != 90 && degrees != 180 && degrees != 270)
+        throw std::runtime_error("Invalid rotation");
+
+    Session s;
+    s.open(fd);
+    s.path = outputPath;
+    check(avformat_alloc_output_context2(&s.output, nullptr, "mov", outputPath.c_str()), "create MOV");
+    check(av_dict_copy(&s.output->metadata, s.input->metadata, 0), "copy metadata");
+    std::vector<AVStream*> streams(s.input->nb_streams, nullptr);
+    bool hasVideo = false;
+    for (unsigned i = 0; i < s.input->nb_streams; ++i) {
+        auto* in = s.input->streams[i];
+        const auto type = in->codecpar->codec_type;
+        const bool video = type == AVMEDIA_TYPE_VIDEO && !(in->disposition & AV_DISPOSITION_ATTACHED_PIC);
+        const int supported = avformat_query_codec(s.output->oformat, in->codecpar->codec_id, FF_COMPLIANCE_NORMAL);
+        if (!video && type != AVMEDIA_TYPE_AUDIO && supported <= 0) continue;
+
+        auto* out = avformat_new_stream(s.output, nullptr);
+        if (!out) throw std::bad_alloc();
+        streams[i] = out;
+        check(avcodec_parameters_copy(out->codecpar, in->codecpar), "copy codec parameters");
+        out->codecpar->codec_tag = 0;
+        out->time_base = in->time_base;
+        out->disposition = in->disposition;
+        out->avg_frame_rate = in->avg_frame_rate;
+        out->sample_aspect_ratio = in->sample_aspect_ratio;
+        check(av_dict_copy(&out->metadata, in->metadata, 0), "copy stream metadata");
+        if (!video) continue;
+
+        hasVideo = true;
+        auto* par = out->codecpar;
+        auto* sideData = av_packet_side_data_get(par->coded_side_data, par->nb_coded_side_data,
+                                               AV_PKT_DATA_DISPLAYMATRIX);
+        int32_t matrix[9];
+        if (sideData && sideData->size == sizeof(matrix)) {
+            std::memcpy(matrix, sideData->data, sizeof(matrix));
+        } else {
+            av_display_rotation_set(matrix, 0);
+        }
+        // Apply a clockwise quarter turn after the existing display transform.
+        for (int turn = 0; turn < degrees / 90; ++turn) {
+            for (int row = 0; row < 9; row += 3) {
+                const int32_t x = matrix[row];
+                matrix[row] = -matrix[row + 1];
+                matrix[row + 1] = x;
+            }
+        }
+        av_packet_side_data_remove(par->coded_side_data, &par->nb_coded_side_data, AV_PKT_DATA_DISPLAYMATRIX);
+        auto* rotated = av_packet_side_data_new(&par->coded_side_data, &par->nb_coded_side_data,
+                                               AV_PKT_DATA_DISPLAYMATRIX, sizeof(matrix), 0);
+        if (!rotated) throw std::bad_alloc();
+        std::memcpy(rotated->data, matrix, sizeof(matrix));
+        av_dict_set(&out->metadata, "rotate", nullptr, 0);
+    }
+    if (!hasVideo) throw std::runtime_error("Video stream missing");
+
+    check(avio_open(&s.output->pb, outputPath.c_str(), AVIO_FLAG_WRITE), "open output");
+    check(avformat_write_header(s.output, nullptr), "write header");
+    int status;
+    bool wroteVideo = false;
+    while ((status = av_read_frame(s.input, s.packet)) >= 0) {
+        auto* packet = s.packet;
+        auto* in = s.input->streams[packet->stream_index];
+        if (auto* out = streams[packet->stream_index]) {
+            wroteVideo |= out->codecpar->codec_type == AVMEDIA_TYPE_VIDEO &&
+                          !(out->disposition & AV_DISPOSITION_ATTACHED_PIC);
+            av_packet_rescale_ts(packet, in->time_base, out->time_base);
+            packet->stream_index = out->index;
+            packet->pos = -1;
+            check(av_interleaved_write_frame(s.output, packet), "write packet");
+        }
+        av_packet_unref(packet);
+    }
+    if (status != AVERROR_EOF) check(status, "read packets");
+    if (!wroteVideo) throw std::runtime_error("Empty video");
+    check(av_write_trailer(s.output), "write trailer");
+    check(avio_closep(&s.output->pb), "close output");
+    s.complete = true;
 }

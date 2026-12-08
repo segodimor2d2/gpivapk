@@ -3,7 +3,13 @@ package com.rec.gpiv.viewmodel
 import com.rec.gpiv.model.OperationStatus
 import kotlinx.coroutines.CancellationException
 import android.content.ContentResolver
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import com.rec.gpiv.player.VideoPlayer
 import java.io.File
@@ -271,7 +277,7 @@ class MediaExportManager(
         )
     }
 
-    private fun findNextCutVideoName(
+    private fun findNextExportName(
         resolver: ContentResolver,
         parentDocumentUri: Uri,
         baseName: String,
@@ -537,147 +543,136 @@ class MediaExportManager(
         treeUri: Uri,
         originalName: String = currentFileName() ?: "video"
     ): Boolean = withContext(Dispatchers.IO) {
+        try {
+            copyNumberedExport(cutFile, treeUri, originalName, ".mov")
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.e("MediaExportManager", "Erro ao copiar vídeo cortado", e)
+            false
+        }
+    }
 
-            try {
-
-                val resolver = contentResolver
-                val lastDot = originalName.lastIndexOf('.')
-                val baseName = if (lastDot > 0 && lastDot < originalName.length - 1) {
-                    originalName.substring(0, lastDot)
-                } else {
-                    originalName
+    suspend fun exportRotation(
+        source: Uri,
+        folder: Uri,
+        originalName: String,
+        degrees: Int,
+        rotateVideo: (Int, String, Int) -> Boolean
+    ) = withContext(Dispatchers.IO) {
+        if (degrees == 0) return@withContext
+        val temporary = File.createTempFile("rotation-", ".tmp", cacheDir)
+        try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            requireNotNull(contentResolver.openInputStream(source)).use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            }
+            val extension = if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                rotateImage(source, temporary, bounds.outMimeType, degrees)
+            } else {
+                requireNotNull(contentResolver.openFileDescriptor(source, "r")).use {
+                    check(rotateVideo(it.fd, temporary.path, degrees)) { "Falha ao girar vídeo" }
                 }
-                val extension = if (originalName.startsWith(".")) "" else ".mov"
+                ".mov"
+            }
+            check(temporary.length() > 0)
+            copyNumberedExport(temporary, folder, originalName, extension)
+        } finally {
+            temporary.delete()
+        }
+    }
 
-                /*
-                 * ------------------------------------------------
-                 * CONVERTER treeUri -> documentUri DA PASTA
-                 * ------------------------------------------------
-                 */
-                if (treeUri.scheme == "file") {
-                    val directory = File(requireNotNull(treeUri.path))
-                    check(directory.isDirectory) { "Pasta do corte inacessível" }
-                    var number = 1
-                    var destination: File
-                    do {
-                        destination = File(directory, "%s_%03d%s".format(baseName, number++, extension))
-                    } while (!destination.createNewFile())
-                    try {
-                        cutFile.inputStream().use { input ->
-                            destination.outputStream().use { output -> input.copyTo(output) }
-                        }
-                    } catch (e: Exception) {
-                        destination.delete()
-                        throw e
-                    }
-                    println("PlayerViewModel: vídeo cortado copiado com sucesso: ${destination.absolutePath}")
-                    return@withContext true
+    private fun rotateImage(source: Uri, output: File, mime: String?, degrees: Int): String {
+        val matrix = Matrix()
+        val bitmap = if (Build.VERSION.SDK_INT >= 28) {
+            val imageSource = if (source.scheme == "file") {
+                ImageDecoder.createSource(File(requireNotNull(source.path)))
+            } else {
+                ImageDecoder.createSource(contentResolver, source)
+            }
+            ImageDecoder.decodeBitmap(imageSource) { decoder, info, _ ->
+                check(!info.isAnimated) { "Imagem animada não suportada" }
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        } else {
+            check(mime != "image/gif") { "Imagem animada não suportada" }
+            val orientation = requireNotNull(contentResolver.openInputStream(source)).use {
+                try {
+                    ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                } catch (_: java.io.IOException) {
+                    ExifInterface.ORIENTATION_NORMAL
                 }
-
-                val treeDocumentId =
-                    DocumentsContract.getTreeDocumentId(
-                        treeUri
-                    )
-
-                val parentDocumentUri =
-                    DocumentsContract.buildDocumentUriUsingTree(
-                        treeUri,
-                        treeDocumentId
-                    )
-
-                /*
-                 * ------------------------------------------------
-                 * PRÓXIMO NOME
-                 * ------------------------------------------------
-                 *
-                 * exemplo:
-                 *
-                 * video_001.mov
-                 * video_002.mov
-                 * video_003.mov
-                 * ------------------------------------------------
-                 */
-                val destinationName =
-                    findNextCutVideoName(
-                        resolver,
-                        parentDocumentUri,
-                        baseName,
-                        extension
-                    )
-
-                /*
-                 * ------------------------------------------------
-                 * CRIAR ARQUIVO NA PASTA SAF
-                 * ------------------------------------------------
-                 */
-                println(
-                    "PlayerViewModel: destinationName = [$destinationName]"
-                )
-                val destinationUri =
-                    DocumentsContract.createDocument(
-                        resolver,
-                        parentDocumentUri,
-                        "application/octet-stream",
-                        destinationName
-                    )
-
-                if (destinationUri == null) {
-
-                    println(
-                        "PlayerViewModel: não foi possível criar " +
-                            "vídeo cortado na pasta SAF"
-                    )
-
-                    return@withContext false
+            }
+            when (orientation) {
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> {
+                    matrix.setRotate(90f)
+                    matrix.postScale(-1f, 1f)
                 }
-
-                /*
-                 * ------------------------------------------------
-                 * COPIAR MOV
-                 * ------------------------------------------------
-                 */
-                resolver
-                    .openOutputStream(
-                        destinationUri
-                    )
-                    ?.use { output ->
-
-                        cutFile
-                            .inputStream()
-                            .use { input ->
-
-                                input.copyTo(
-                                    output
-                                )
-                            }
-                    }
-                    ?: run {
-
-                        println(
-                            "PlayerViewModel: não foi possível " +
-                                "abrir outputStream do vídeo"
-                        )
-
-                        return@withContext false
-                    }
-
-                println(
-                    "PlayerViewModel: vídeo cortado copiado " +
-                        "com sucesso: $destinationName"
-                )
-
-                true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-
-                println(
-                    "PlayerViewModel: erro ao copiar vídeo cortado: " +
-                        e.message
-                )
-                false
+                ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+                ExifInterface.ORIENTATION_TRANSVERSE -> {
+                    matrix.setRotate(-90f)
+                    matrix.postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+            }
+            requireNotNull(contentResolver.openInputStream(source)).use {
+                requireNotNull(BitmapFactory.decodeStream(it))
             }
         }
+        try {
+            matrix.postRotate(degrees.toFloat())
+            val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, false)
+            val jpeg = mime == "image/jpeg"
+            try {
+                val format = if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG
+                output.outputStream().use { check(rotated.compress(format, 95, it)) }
+            } finally {
+                if (rotated !== bitmap) rotated.recycle()
+            }
+            return if (jpeg) ".jpg" else ".png"
+        } finally {
+            bitmap.recycle()
+        }
+    }
 
+    private fun copyNumberedExport(file: File, folder: Uri, originalName: String, formatExtension: String) {
+        val lastDot = originalName.lastIndexOf('.')
+        val baseName = if (lastDot in 1 until originalName.lastIndex) originalName.substring(0, lastDot) else originalName
+        val extension = if (originalName.startsWith(".")) "" else formatExtension
+        if (folder.scheme == "file") {
+            val directory = File(requireNotNull(folder.path))
+            var number = 1
+            var destination: File
+            do {
+                destination = File(directory, "%s_%03d%s".format(baseName, number++, extension))
+            } while (!destination.createNewFile())
+            try {
+                file.inputStream().use { input ->
+                    destination.outputStream().use { output -> input.copyTo(output) }
+                }
+            } catch (e: Exception) {
+                destination.delete()
+                throw e
+            }
+            return
+        }
 
+        val parentUri = DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
+        val name = findNextExportName(contentResolver, parentUri, baseName, extension)
+        val destination = requireNotNull(DocumentsContract.createDocument(
+            contentResolver, parentUri, "application/octet-stream", name
+        ))
+        try {
+            requireNotNull(contentResolver.openOutputStream(destination)).use { output ->
+                file.inputStream().use { input -> input.copyTo(output) }
+            }
+        } catch (e: Exception) {
+            runCatching { DocumentsContract.deleteDocument(contentResolver, destination) }
+            throw e
+        }
+    }
 }
