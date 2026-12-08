@@ -511,7 +511,7 @@ fun PlayerControlsOverlay(
                               )
 
                               StatusText(
-                                  text = "${uiState.filename ?: "+ + + +"}",
+                                  text = "${uiState.filename ?: "+ + +"}",
                                   modifier = Modifier
                                       .clickable {
                                           onOpenVideo()
@@ -554,6 +554,32 @@ fun PlayerControlsOverlay(
                                           taggedFileIndex = null
                                           controlSubRowD = false
                                           texto = ""
+                                      }
+                                  )
+
+                                  StatusText(
+                                      text = "+tg",
+                                      backgroundColor =
+                                          if (controlSubRowD) {
+                                              Color(0x9900994C)
+                                          } else {
+                                              Color.Transparent
+                                          },
+                                      modifier = Modifier.clickable(enabled = !uiState.movingTaggedFiles) {
+                                          controlSubRowD = !controlSubRowD
+                                      }
+                                  )
+
+                                  StatusText(
+                                      text = "t>",
+                                      backgroundColor =
+                                          if (nextFileAfterTag) {
+                                              Color(0x9900994C)
+                                          } else {
+                                              Color.Transparent
+                                          },
+                                      modifier = Modifier.clickable {
+                                          nextFileAfterTag = !nextFileAfterTag
                                       }
                                   )
 
@@ -726,32 +752,6 @@ fun PlayerControlsOverlay(
 
                 if (controlSubRowA) {
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement =
-                            Arrangement.spacedBy(
-                                10.dp,
-                                Alignment.CenterHorizontally
-                            )
-                    ) {
-
-                        CompactButton(
-                            text = "vol ${uiState.volume}",
-                            onClick = onMute
-                        )
-
-                        CompactButton(
-                            text = "-",
-                            onClick = onVolumeDown
-                        )
-
-
-                        CompactButton(
-                            text = "+",
-                            onClick = onVolumeUp
-                        )
-
-                    }
 
 
                     Row(
@@ -964,6 +964,30 @@ fun PlayerControlsOverlay(
 
                 if (controlSubRowE) {
 
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+
+                        StatusText(
+                            text = "-",
+                            modifier = Modifier.clickable { onVolumeDown() }
+                        )
+
+                        StatusText(
+                            text = "vol ${uiState.volume}",
+                            modifier = Modifier.clickable { onMute() }
+                        )
+
+                        StatusText(
+                            text = "+",
+                            modifier = Modifier.clickable { onVolumeUp() }
+                        )
+
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
@@ -975,7 +999,7 @@ fun PlayerControlsOverlay(
                         )
 
                         FeedbackButton(
-                            text = "${uiState.grados}°",
+                            text = "grad ${uiState.grados}°",
                             status = uiState.rotationExportStatus,
                             enabled = uiState.grados != 0,
                             onClick = onExportRotation
@@ -984,6 +1008,36 @@ fun PlayerControlsOverlay(
                         StatusText(
                             text = "+",
                             modifier = Modifier.clickable { onAdjustGrados(90) }
+                        )
+
+
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+                        StatusText(
+                            text = "<",
+                            backgroundColor = if (uiState.filename?.startsWith(".") == true) Color(0x9900994C) else Color.Transparent,
+                            modifier = Modifier.clickable(onClick = onToggleFileHidden)
+                        )
+
+                        StatusText(
+                            text = "cc",
+                            modifier = Modifier.clickable(
+                                enabled = uiState.filename != null,
+                                onClick = onCopyFilePath
+                            )
+                        )
+
+                        StatusText(
+                            text = "op",
+                            modifier = Modifier.clickable(
+                                enabled = uiState.filename != null,
+                                onClick = onOpenFolder
+                            )
                         )
 
 
@@ -1008,50 +1062,14 @@ fun PlayerControlsOverlay(
                             )
                     ) {
 
-                        if (uiState.tagsEnabled) {
-
-                            StatusText(
-                                text = "+tg",
-                                backgroundColor =
-                                    if (controlSubRowD) {
-                                        Color(0x9900994C)
-                                    } else {
-                                        Color.Transparent
-                                    },
-                                modifier = Modifier.clickable(enabled = !uiState.movingTaggedFiles) {
-                                    controlSubRowD = !controlSubRowD
-                                }
-                            )
-                        }
-
-
-                        CompactButton(
+                        StatusText(
                             text = "+",
-                            onClick = onNextFile
+                            modifier = Modifier.clickable { onNextFile() }
                         )
-
-                        CompactButton(
+                        StatusText(
                             text = "-",
-                            onClick = onPreviousFile
+                            modifier = Modifier.clickable { onPreviousFile() }
                         )
-
-
-                        if (uiState.tagsEnabled) {
-
-                            StatusText(
-                                text = "t>",
-                                backgroundColor =
-                                    if (nextFileAfterTag) {
-                                        Color(0x9900994C)
-                                    } else {
-                                        Color.Transparent
-                                    },
-                                modifier = Modifier.clickable {
-                                    nextFileAfterTag = !nextFileAfterTag
-                                }
-                            )
-                        }
-
 
                     }
 
@@ -1077,6 +1095,16 @@ fun PlayerControlsOverlay(
                         )
 
                         StatusText(
+                            text = "<",
+                            modifier = Modifier.clickable(onClick = { onFrameBackward(SEEK_FRAMES) })
+                        )
+
+                        StatusText(
+                            text = ">",
+                            modifier = Modifier.clickable(onClick = { onFrameForward(SEEK_FRAMES) })
+                        )
+
+                        StatusText(
                             text = "<=",
                             modifier = Modifier.clickable(onClick = { onFrameBackward(SEEK_FRAMES_PLUS) })
                         )
@@ -1086,33 +1114,6 @@ fun PlayerControlsOverlay(
                             modifier = Modifier.clickable(onClick = { onFrameForward(SEEK_FRAMES_PLUS) })
                         )
                     }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement =
-                            Arrangement.spacedBy( 10.dp,
-                                Alignment.CenterHorizontally
-                            )
-                    ) {
-
-
-
-                        CompactButton(
-                            text = "<",
-                            onClick = {
-                                onFrameBackward(SEEK_FRAMES)
-                            }
-                        )
-
-                        CompactButton(
-                            text = ">",
-                            onClick = {
-                                onFrameForward(SEEK_FRAMES)
-                            }
-                        )
-
-                    }
-
 
                 }
 
@@ -1214,27 +1215,6 @@ fun PlayerControlsOverlay(
                         )
                     }
 
-                    StatusText(
-                        text = "<",
-                        backgroundColor = if (uiState.filename?.startsWith(".") == true) Color(0x9900994C) else Color.Transparent,
-                        modifier = Modifier.clickable(onClick = onToggleFileHidden)
-                    )
-
-                    StatusText(
-                        text = "cc",
-                        modifier = Modifier.clickable(
-                            enabled = uiState.filename != null,
-                            onClick = onCopyFilePath
-                        )
-                    )
-
-                    StatusText(
-                        text = "op",
-                        modifier = Modifier.clickable(
-                            enabled = uiState.filename != null,
-                            onClick = onOpenFolder
-                        )
-                    )
 
                     StatusText(
                         text = "ff",
@@ -1250,7 +1230,7 @@ fun PlayerControlsOverlay(
                     )
 
                     StatusText(
-                        text = "R",
+                        text = "M",
                         backgroundColor =
                             if (controlSubRowE) {
                                 Color(0x9900994C)
