@@ -77,9 +77,8 @@ class FakeVideoPlayer : VideoPlayer {
         positionA: Double,
         positionB: Double,
         copyPackets: Boolean,
-        crop: com.rec.gpiv.model.CropRegion?,
         fullVideo: Boolean,
-        filters: String
+        settings: CutVideoSettings
     ): LongArray? {
         println(
             "FakeVideoPlayer: testCutFrames frameA=$frameA frameB=$frameB"

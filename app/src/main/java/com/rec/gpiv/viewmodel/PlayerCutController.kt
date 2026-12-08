@@ -1,5 +1,6 @@
 package com.rec.gpiv.viewmodel
 
+import com.rec.gpiv.player.CutVideoSettings
 import com.rec.gpiv.player.VideoPlayer
 import com.rec.gpiv.model.OperationStatus
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,7 @@ class PlayerCutController(
         running = true
         scope.launch {
             try {
-                val filters = if (copyPackets) "" else checkNotNull(player.cutVideoFilters())
+                val settings = if (copyPackets) CutVideoSettings() else checkNotNull(player.cutVideoSettings(crop))
                 val success = withContext(Dispatchers.IO) {
                     val cutFile = File(cacheDir, "frameA.mov")
                     // A failed native cut must never export a previous result.
@@ -49,9 +50,8 @@ class PlayerCutController(
                         positionA = markers?.first?.position ?: 0.0,
                         positionB = markers?.second?.position ?: 0.0,
                         copyPackets = copyPackets,
-                        crop = crop,
                         fullVideo = fullVideo,
-                        filters = filters
+                        settings = settings
                     )
                     if (result == null || result.size < 6 || !cutFile.isFile || cutFile.length() == 0L) {
                         return@withContext false

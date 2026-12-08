@@ -32,7 +32,7 @@ interface VideoPlayer {
         frame: Long
     ): Long?
 
-    fun cutVideoFilters(): String? = ""
+    fun cutVideoSettings(crop: com.rec.gpiv.model.CropRegion?): CutVideoSettings? = CutVideoSettings()
 
     fun testCutFrames(
         frameA: Long,
@@ -40,9 +40,8 @@ interface VideoPlayer {
         positionA: Double,
         positionB: Double,
         copyPackets: Boolean = false,
-        crop: com.rec.gpiv.model.CropRegion? = null,
         fullVideo: Boolean = false,
-        filters: String = ""
+        settings: CutVideoSettings = CutVideoSettings()
     ): LongArray?
 
     fun screenshot()
@@ -51,3 +50,5 @@ interface VideoPlayer {
 
     fun release()
 }
+
+data class CutVideoSettings(val filters: String = "", val rotationBaked: Boolean = false)

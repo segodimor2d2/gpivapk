@@ -59,6 +59,58 @@ def check_cut(runner, source, target, a, b, audio):
     print(f'PASS {source.name}: frames {a}..{b}, {len(actual)} frames, audio={audio}')
 
 
+def first_frame(path, vf=None):
+    filters = ['-vf', vf] if vf else []
+    return run('ffmpeg', '-v', 'error', '-i', path, *filters, '-frames:v', '1',
+               '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-')
+
+
+def check_view(runner, source, tmp):
+    baseline = tmp/'baseline.mov'
+    run(runner, source, baseline, 0, 0)
+    original = first_frame(baseline)
+    for name, values in [
+        ('brightness', '20,0,0,0'),
+        ('contrast', '0,-35,0,0'),
+        ('gamma', '0,0,30,0'),
+        ('saturation', '0,0,0,-100'),
+    ]:
+        out = tmp/f'{name}.mov'
+        run(runner, source, out, 0, 0, '--view', f'160,96,0,0,{values}')
+        actual = first_frame(out)
+        assert len(actual) == len(original)
+        assert sum(abs(a-b) for a, b in zip(actual, original)) / len(actual) > 8, name
+        if name == 'saturation':
+            assert all(max(actual[i:i+3]) - min(actual[i:i+3]) <= 2 for i in range(0, len(actual), 3))
+        elif name == 'contrast':
+            assert sum(actual) < sum(original)
+        else:
+            assert sum(actual) > sum(original), name
+
+    transformed = tmp/'zoom-rotate.mov'
+    run(runner, source, transformed, 0, 0, '--view', '160,96,90,1,0,0,0,0')
+    expected = first_frame(source, 'transpose=clock,crop=48:80:24:40,scale=96:160')
+    actual = first_frame(transformed)
+    assert len(actual) == len(expected) == 96 * 160 * 3
+    assert sum(abs(a-b) for a, b in zip(actual, expected)) / len(actual) < 12
+
+    zoomed_out = tmp/'zoom-out.mov'
+    run(runner, source, zoomed_out, 0, 0, '--view', '160,96,0,-1,0,0,0,0')
+    actual = first_frame(zoomed_out)
+    assert len(actual) == 160 * 96 * 3 and max(actual[:160*3]) <= 3
+    assert max(actual) > 50
+
+    rotated_source = tmp/'source-with-rotation.mov'
+    run('ffmpeg', '-v', 'error', '-display_rotation', '-90', '-i', source, '-c', 'copy', rotated_source)
+    cropped = tmp/'selected-view.mov'
+    run(runner, rotated_source, cropped, 0, 0, 0, 0, 0.5, 0.5, '--filters', 'negate',
+        '--view', '160,96,30,1,10,20,30,-20')
+    stream = probe(cropped)['streams'][0]
+    assert (stream['width'], stream['height']) == (94, 82)
+    assert not any('rotation' in item for item in stream.get('side_data_list', []))
+    print('PASS preview adjustments: brightness, contrast, gamma, saturation, zoom and rotation with crop')
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix='gpiv-cut-') as directory:
         tmp = Path(directory)
@@ -77,6 +129,7 @@ def main():
         check_cut(runner, cfr, tmp/'eof.mov', 103, 119, True)
         check_cut(runner, cfr, tmp/'start.mov', 0, 11, True)
         check_cut(runner, cfr, tmp/'single.mov', 17, 17, True)
+        check_view(runner, cfr, tmp)
         cropped = tmp/'cropped.mov'
         run(runner, cfr, cropped, 17 / 30, 43 / 30, 0.25, 0.25, 0.75, 0.75)
         cut = probe(cropped)

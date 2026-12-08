@@ -16,7 +16,10 @@ extern "C" {
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <iomanip>
 #include <limits>
+#include <locale>
+#include <sstream>
 #include <stdexcept>
 #include <unistd.h>
 
@@ -164,9 +167,78 @@ struct CutSession {
 };
 }
 
+std::string buildCutViewFilters(std::string chain, const CutView& view) {
+    const auto append = [&](const std::string& filter) {
+        if (!chain.empty()) chain += ',';
+        chain += filter;
+    };
+    const auto number = [](double value) {
+        std::ostringstream out;
+        out.imbue(std::locale::classic());
+        out << std::setprecision(15) << value;
+        return out.str();
+    };
+    if (view.saturation != 0)
+        append("hue=s=" + number(1 + view.saturation / 100));
+    if (view.brightness != 0 || view.contrast != 0 || view.gamma != 0) {
+        const std::string curve = "maxval*pow(clip(val/maxval*" + number(1 + view.contrast / 100)
+            + "+(" + number(view.brightness / 100) + "),0,1)," + number(std::exp2(-3 * view.gamma / 100)) + ")";
+        append("lutrgb=r='" + curve + "':g='" + curve + "':b='" + curve + "'");
+    }
+
+    int width = view.width, height = view.height;
+    switch (view.rotation) {
+        case 0: break;
+        case 90:
+            append("transpose=clock");
+            std::swap(width, height);
+            break;
+        case 180:
+            append("hflip,vflip");
+            break;
+        case 270:
+            append("transpose=cclock");
+            std::swap(width, height);
+            break;
+        default: {
+            const double radians = view.rotation * std::acos(-1.0) / 180.0;
+            const double c = std::abs(std::cos(radians)), s = std::abs(std::sin(radians));
+            const int rotatedWidth = static_cast<int>(std::lround(width * c + height * s));
+            height = static_cast<int>(std::lround(width * s + height * c));
+            width = rotatedWidth;
+            append("rotate=" + number(radians) + ":ow=" + std::to_string(width)
+                + ":oh=" + std::to_string(height) + ":fillcolor=black");
+            break;
+        }
+    }
+    const auto crop = [&](const VideoCrop& area) {
+        // Calculate the selection against the actual filtered frame.
+        append("crop=w='max(1,ceil(iw*" + number(area.right) + ")-floor(iw*" + number(area.left)
+            + "))':h='max(1,ceil(ih*" + number(area.bottom) + ")-floor(ih*" + number(area.top)
+            + "))':x='floor(iw*" + number(area.left) + ")':y='floor(ih*" + number(area.top)
+            + ")':exact=1");
+    };
+    if (view.hasSelection) {
+        crop(view.selection);
+    } else if (view.zoom > 0) {
+        const double span = std::exp2(-view.zoom);
+        const double left = std::clamp((1 - span) / 2 - view.panX, 0.0, 1 - span);
+        const double top = std::clamp((1 - span) / 2 - view.panY, 0.0, 1 - span);
+        crop({left, top, left + span, top + span});
+        append("scale=" + std::to_string(width) + ":" + std::to_string(height));
+    } else if (view.zoom < 0) {
+        const double factor = std::exp2(view.zoom);
+        const int scaledWidth = std::max(1, static_cast<int>(std::lround(width * factor)));
+        const int scaledHeight = std::max(1, static_cast<int>(std::lround(height * factor)));
+        append("format=yuv444p,scale=" + std::to_string(scaledWidth) + ":" + std::to_string(scaledHeight)
+            + ",pad=" + std::to_string(width) + ":" + std::to_string(height) + ":(ow-iw)/2:(oh-ih)/2:black");
+    }
+    return chain;
+}
+
 AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
                                    double positionA, double positionB, const VideoCrop& crop,
-                                   bool fullVideo, const std::string& filters) {
+                                   bool fullVideo, const std::string& filters, bool rotationBaked) {
     if (fd < 0 || (!fullVideo && (!std::isfinite(positionA) || !std::isfinite(positionB) ||
         positionA < 0 || positionB < positionA))) throw std::runtime_error("Invalid cut markers");
     CutSession s;
@@ -196,7 +268,10 @@ AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
     int64_t lastDuration = 0;
     AVRational fps = av_guess_frame_rate(s.input, video, nullptr);
     if (fps.num <= 0 || fps.den <= 0) fps = AVRational{30, 1};
+    CutFilters videoFilters;
     auto findBounds = [&](AVFrame* frame) {
+        if (!filters.empty() && !videoFilters.graph)
+            videoFilters.open(filters, *frame, timeBase);
         const int64_t pts = frame->best_effort_timestamp;
         if (pts == AV_NOPTS_VALUE) throw std::runtime_error("Frame without presentation timestamp");
         if (fullVideo) {
@@ -246,16 +321,19 @@ AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
         crop.left >= crop.right || crop.top >= crop.bottom)
         throw std::runtime_error("Invalid video crop");
     // Align the origin with chroma samples; keep the full image when no crop is set.
-    const int cropX = static_cast<int>(crop.left * s.decoder->width) / 2 * 2;
-    const int cropY = static_cast<int>(crop.top * s.decoder->height) / 2 * 2;
-    const int cropRight = std::clamp(static_cast<int>(std::ceil(crop.right * s.decoder->width)), cropX + 1, s.decoder->width);
-    const int cropBottom = std::clamp(static_cast<int>(std::ceil(crop.bottom * s.decoder->height)), cropY + 1, s.decoder->height);
+    const int frameWidth = videoFilters.sink ? av_buffersink_get_w(videoFilters.sink) : s.decoder->width;
+    const int frameHeight = videoFilters.sink ? av_buffersink_get_h(videoFilters.sink) : s.decoder->height;
+    const int cropX = static_cast<int>(crop.left * frameWidth) / 2 * 2;
+    const int cropY = static_cast<int>(crop.top * frameHeight) / 2 * 2;
+    const int cropRight = std::clamp(static_cast<int>(std::ceil(crop.right * frameWidth)), cropX + 1, frameWidth);
+    const int cropBottom = std::clamp(static_cast<int>(std::ceil(crop.bottom * frameHeight)), cropY + 1, frameHeight);
     s.encoder->width = cropRight - cropX;
     s.encoder->height = cropBottom - cropY;
     s.encoder->pix_fmt = AV_PIX_FMT_YUVJ420P;
     s.encoder->time_base = timeBase;
     s.encoder->framerate = fps;
-    s.encoder->sample_aspect_ratio = s.decoder->sample_aspect_ratio;
+    s.encoder->sample_aspect_ratio = videoFilters.sink
+        ? av_buffersink_get_sample_aspect_ratio(videoFilters.sink) : s.decoder->sample_aspect_ratio;
     s.encoder->color_range = AVCOL_RANGE_JPEG;
     s.encoder->colorspace = s.decoder->colorspace;
     s.encoder->color_primaries = s.decoder->color_primaries;
@@ -274,7 +352,8 @@ AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
     av_dict_copy(&outVideo->metadata, video->metadata, 0);
     const auto* matrix = av_packet_side_data_get(video->codecpar->coded_side_data,
         video->codecpar->nb_coded_side_data, AV_PKT_DATA_DISPLAYMATRIX);
-    if (matrix) {
+    if (rotationBaked) av_dict_set(&outVideo->metadata, "rotate", nullptr, 0);
+    if (matrix && !rotationBaked) {
         auto* copy = av_packet_side_data_new(&outVideo->codecpar->coded_side_data,
             &outVideo->codecpar->nb_coded_side_data, AV_PKT_DATA_DISPLAYMATRIX, matrix->size, 0);
         if (!copy) throw std::bad_alloc();
@@ -310,10 +389,9 @@ AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
         }
     };
     bool videoDone = false, audioDone = audio == nullptr;
-    CutFilters videoFilters;
     auto encodeFrame = [&](AVFrame* frame, int64_t pts, int64_t duration) {
         if (pts < start || pts > end) return;
-        if (frame->width != s.decoder->width || frame->height != s.decoder->height)
+        if (frame->width != frameWidth || frame->height != frameHeight)
             throw std::runtime_error("Video dimensions changed during cut");
         frame->crop_left = cropX;
         frame->crop_top = cropY;
@@ -328,8 +406,9 @@ AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
                 SWS_BICUBIC, nullptr, nullptr, nullptr);
         }
         if (!s.scaler) throw std::runtime_error("Pixel converter unavailable");
-        const int colorspace = frame->colorspace == AVCOL_SPC_BT709 ? SWS_CS_ITU709
-            : frame->colorspace == AVCOL_SPC_BT2020_NCL ? SWS_CS_BT2020 : SWS_CS_DEFAULT;
+        const auto space = frame->colorspace == AVCOL_SPC_RGB ? s.decoder->colorspace : frame->colorspace;
+        const int colorspace = space == AVCOL_SPC_BT709 ? SWS_CS_ITU709
+            : space == AVCOL_SPC_BT2020_NCL ? SWS_CS_BT2020 : SWS_CS_DEFAULT;
         const int* coefficients = sws_getCoefficients(colorspace);
         check(sws_setColorspaceDetails(s.scaler, coefficients, frame->color_range == AVCOL_RANGE_JPEG,
             coefficients, 1, 0, 1 << 16, 1 << 16), "set color range");
@@ -365,7 +444,6 @@ AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
         if (filters.empty()) {
             encodeFrame(frame, pts, frame->duration);
         } else {
-            if (!videoFilters.graph) videoFilters.open(filters, *frame, timeBase);
             frame->pts = pts;
             processFilters(frame);
         }
