@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -22,12 +24,12 @@ import com.rec.gpiv.player.SHARPNESS_PROP
 import com.rec.gpiv.player.BLUR_PROP
 import com.rec.gpiv.player.DEBAND_PROP
 import com.rec.gpiv.player.ROTATION_PROP
-import com.rec.gpiv.player.SEEK_GESTURE_SENSITIVITY
 
 @Composable
 fun PlayerGestures(
     mpvNative: MpvNative,
     gestureTool: GestureTool,
+    seekSensitivity: Int,
     onDoubleTap: () -> Unit,
     onTwoFingerTap: () -> Unit,
     onSeekBackward: () -> Unit,
@@ -37,6 +39,8 @@ fun PlayerGestures(
     onSeekTo: (Double) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val currentSeekSensitivity by rememberUpdatedState(seekSensitivity)
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -170,7 +174,7 @@ fun PlayerGestures(
 
                                         GestureTool.SEEK -> {
                                             seekAccumulator +=
-                                                propAmount * SEEK_GESTURE_SENSITIVITY
+                                                propAmount * currentSeekSensitivity
 
                                             while (seekAccumulator >= 1.0) {
                                                 onSeekForward()
@@ -187,8 +191,7 @@ fun PlayerGestures(
                                             if (duration > 0.0) {
 
                                                 seekPercentAccumulator +=
-                                                    propAmount *
-                                                        SEEK_GESTURE_SENSITIVITY
+                                                    propAmount * currentSeekSensitivity
 
                                                 while (seekPercentAccumulator >= 1.0) {
 

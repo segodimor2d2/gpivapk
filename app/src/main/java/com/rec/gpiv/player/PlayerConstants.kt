@@ -2,7 +2,6 @@ package com.rec.gpiv.player
 
 const val SEEK_FRAMES = 1
 const val SEEK_FRAMES_PLUS = 20
-const val SEEK_GESTURE_SENSITIVITY = 40.0
 
 const val FILE_JUMP = 10
 

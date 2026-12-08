@@ -71,6 +71,7 @@ fun PlayerControlsOverlay(
     onAdjustGrados: (Int) -> Unit,
     onAdjustVelocidade: (Double) -> Unit,
     onAdjustSeekvv: (Int) -> Unit,
+    onAdjustSeekpp: (Int) -> Unit,
     onExportRotation: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onVolumeDown: () -> Unit,
@@ -970,20 +971,21 @@ fun PlayerControlsOverlay(
                         horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
                     ) {
 
-
                         StatusText(
-                            text = "-seekpp",
-                            modifier = Modifier.clickable { }
+                            text = "-",
+                            modifier = Modifier.clickable { onAdjustGrados(-90) }
+                        )
+
+                        FeedbackButton(
+                            text = "${uiState.grados}°",
+                            status = uiState.rotationExportStatus,
+                            enabled = uiState.grados != 0,
+                            onClick = onExportRotation
                         )
 
                         StatusText(
-                            text = "seekpp",
-                            // text = "seek ${uiState.seekpp}",
-                        )
-
-                        StatusText(
-                            text = "+seekpp",
-                            modifier = Modifier.clickable { }
+                            text = "+",
+                            modifier = Modifier.clickable { onAdjustGrados(90) }
                         )
 
                     }
@@ -995,16 +997,38 @@ fun PlayerControlsOverlay(
 
 
                         StatusText(
-                            text = "-seekvv",
+                            text = "-",
+                            modifier = Modifier.clickable { onAdjustSeekpp(-10) }
+                        )
+
+                        StatusText(
+                            text = "pp ${uiState.seekpp}",
+                        )
+
+                        StatusText(
+                            text = "+",
+                            modifier = Modifier.clickable { onAdjustSeekpp(10) }
+                        )
+
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+
+                        StatusText(
+                            text = "-",
                             modifier = Modifier.clickable { onAdjustSeekvv(-1) }
                         )
 
                         StatusText(
-                            text = "seek ${uiState.seekvv}",
+                            text = "<< ${uiState.seekvv}",
                         )
 
                         StatusText(
-                            text = "+seekvv",
+                            text = "+",
                             modifier = Modifier.clickable { onAdjustSeekvv(1) }
                         )
 
@@ -1040,7 +1064,7 @@ fun PlayerControlsOverlay(
 
 
                         StatusText(
-                            text = "-vel",
+                            text = "-",
                             modifier = Modifier.clickable { onAdjustVelocidade(-0.25) }
                         )
 
@@ -1049,36 +1073,12 @@ fun PlayerControlsOverlay(
                         )
 
                         StatusText(
-                            text = "+vel",
+                            text = "+",
                             modifier = Modifier.clickable { onAdjustVelocidade(0.25) }
                         )
 
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
-                    ) {
-
-                        StatusText(
-                            text = "-",
-                            modifier = Modifier.clickable { onAdjustGrados(-90) }
-                        )
-
-                        FeedbackButton(
-                            text = "grad ${uiState.grados}°",
-                            status = uiState.rotationExportStatus,
-                            enabled = uiState.grados != 0,
-                            onClick = onExportRotation
-                        )
-
-                        StatusText(
-                            text = "+",
-                            modifier = Modifier.clickable { onAdjustGrados(90) }
-                        )
-
-
-                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),

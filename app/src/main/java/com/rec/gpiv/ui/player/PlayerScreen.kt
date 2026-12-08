@@ -68,6 +68,7 @@ fun PlayerScreen(
     onAdjustGrados: (Int) -> Unit,
     onAdjustVelocidade: (Double) -> Unit,
     onAdjustSeekvv: (Int) -> Unit,
+    onAdjustSeekpp: (Int) -> Unit,
     onExportRotation: () -> Unit,
 
     onTogglePlayPause: () -> Unit,
@@ -140,6 +141,7 @@ fun PlayerScreen(
         PlayerGestures(
             mpvNative = mpvNative,
             gestureTool = gestureToolState.value,
+            seekSensitivity = uiState.seekpp,
             onDoubleTap = {
                 // nextControlRow()
             },
@@ -203,6 +205,7 @@ fun PlayerScreen(
                 onAdjustGrados = onAdjustGrados,
                 onAdjustVelocidade = onAdjustVelocidade,
                 onAdjustSeekvv = onAdjustSeekvv,
+                onAdjustSeekpp = onAdjustSeekpp,
                 onExportRotation = onExportRotation,
                 onTogglePlayPause = onTogglePlayPause,
                 onVolumeDown = onVolumeDown,

@@ -199,6 +199,10 @@ class PlayerViewModel(
     val uiState: StateFlow<PlayerUiState> =
         _uiState.asStateFlow()
 
+    fun adjustSeekpp(step: Int) {
+        _uiState.update { it.copy(seekpp = (it.seekpp + step).coerceAtLeast(10)) }
+    }
+
     fun adjustSeekvv(step: Int) {
         _uiState.update { it.copy(seekvv = (it.seekvv + step).coerceAtLeast(1)) }
     }

@@ -309,6 +309,7 @@ class MainActivity : ComponentActivity() {
                         onAdjustGrados = viewModel::adjustGrados,
                         onAdjustVelocidade = viewModel::adjustVelocidade,
                         onAdjustSeekvv = viewModel::adjustSeekvv,
+                        onAdjustSeekpp = viewModel::adjustSeekpp,
                         onExportRotation = viewModel::exportRotation,
                         onTogglePlayPause = viewModel::togglePlayPause,
                         onSeekBackward = viewModel::seekBackward,
