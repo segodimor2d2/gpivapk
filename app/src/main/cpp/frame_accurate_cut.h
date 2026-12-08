@@ -17,4 +17,5 @@ struct VideoCrop {
 // A e B são tempos de apresentação em segundos; ambos os frames são incluídos.
 // Lança std::runtime_error e remove a saída incompleta em caso de falha.
 AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
-                                   double positionA, double positionB, const VideoCrop& crop = {});
+                                   double positionA, double positionB, const VideoCrop& crop = {},
+                                   bool fullVideo = false, const std::string& filters = {});

@@ -128,13 +128,17 @@ class MpvPlayer(
         native.load(uri.toString())
     }
 
+    override fun cutVideoFilters(): String? = native.cutVideoFilters()
+
     override fun testCutFrames(
         frameA: Long,
         frameB: Long,
         positionA: Double,
         positionB: Double,
         copyPackets: Boolean,
-        crop: com.rec.gpiv.model.CropRegion?
+        crop: com.rec.gpiv.model.CropRegion?,
+        fullVideo: Boolean,
+        filters: String
     ): LongArray? {
 
         val uri = currentUri
@@ -159,7 +163,9 @@ class MpvPlayer(
                     positionA = positionA,
                     positionB = positionB,
                     copyPackets = copyPackets,
-                    crop = crop
+                    crop = crop,
+                    fullVideo = fullVideo,
+                    filters = filters
                 )
             }
 

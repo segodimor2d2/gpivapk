@@ -1,6 +1,6 @@
 """Integration test of the production cut routine with host FFmpeg development libraries.
 Run: python3 app/src/test/native/test_frame_accurate_cut.py
-Requires c++, pkg-config, ffmpeg, ffprobe, libavcodec/format/util and libswscale.
+Requires c++, pkg-config, ffmpeg, ffprobe, libavcodec/format/filter/util and libswscale.
 """
 import json
 import shlex
@@ -63,7 +63,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='gpiv-cut-') as directory:
         tmp = Path(directory)
         flags = shlex.split(run('pkg-config', '--cflags', '--libs', 'libavcodec',
-                                'libavformat', 'libavutil', 'libswscale').decode())
+                                'libavformat', 'libavfilter', 'libavutil', 'libswscale').decode())
         runner = tmp / 'cut'
         run('c++', '-std=c++17', '-O2', '-I'+str(CPP),
             Path(__file__).with_name('cut_runner.cpp'), CPP/'frame_accurate_cut.cpp',
@@ -100,6 +100,30 @@ def main():
         run('ffmpeg', '-v', 'error', '-y', '-i', cfr, '-c', 'copy',
             '-output_ts_offset', '5', shifted)
         check_cut(runner, shifted, tmp/'shifted.mov', 17, 43, True)
+        full = tmp/'full.mov'
+        filters = 'negate,hflip,gblur=sigma=1.5'
+        run(runner, shifted, full, '--full', '0', 0, 0, 0.5, 0.5, '--filters', filters)
+        source_frames = probe(shifted)['frames']
+        exported = probe(full)
+        exported_frames = exported['frames']
+        assert len(exported_frames) == len(source_frames) == 120
+        origin = float(source_frames[0]['best_effort_timestamp_time'])
+        for source_frame, exported_frame in zip(source_frames, exported_frames):
+            expected_pts = float(source_frame['best_effort_timestamp_time']) - origin
+            assert abs(float(exported_frame['best_effort_timestamp_time']) - expected_pts) < 0.00002
+        assert (exported['streams'][0]['width'], exported['streams'][0]['height']) == (80, 48)
+        audio = json.loads(run('ffprobe', '-v', 'error', '-select_streams', 'a:0',
+                               '-show_streams', '-of', 'json', full))['streams'][0]
+        assert abs(float(audio['duration']) - 4) < 0.044
+        select_ends = "select='eq(n,0)+eq(n,119)'"
+        expected = run('ffmpeg', '-v', 'error', '-i', shifted, '-vf',
+                       f"{filters},crop=80:48:0:0,{select_ends}", '-fps_mode', 'passthrough',
+                       '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-')
+        actual = run('ffmpeg', '-v', 'error', '-i', full, '-vf', select_ends,
+                     '-fps_mode', 'passthrough', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-')
+        assert len(expected) == len(actual) == 2 * 80 * 48 * 3
+        assert sum(abs(a-b) for a, b in zip(expected, actual)) / len(actual) < 12
+        print('PASS full video: first and last frames, crop, filters, timestamps and audio')
         invalid = tmp/'invalid.mov'
         result = subprocess.run([str(runner), str(cfr), str(invalid), '5', '6'], capture_output=True)
         assert result.returncode != 0 and not invalid.exists()

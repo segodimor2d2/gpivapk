@@ -260,6 +260,13 @@ class MpvNative {
         nativeProbeFd(fd)
     }
 
+    fun cutVideoFilters(): String? {
+        checkInitialized()
+        return nativeGetCutVideoFilters(nativeHandle)
+    }
+
+    private external fun nativeGetCutVideoFilters(handle: Long): String?
+
     fun testCutFrames(
         fd: Int,
         frameA: Long,
@@ -267,7 +274,9 @@ class MpvNative {
         positionA: Double,
         positionB: Double,
         copyPackets: Boolean,
-        crop: com.rec.gpiv.model.CropRegion?
+        crop: com.rec.gpiv.model.CropRegion?,
+        fullVideo: Boolean,
+        filters: String
     ): LongArray? {
         checkInitialized()
 
@@ -279,7 +288,9 @@ class MpvNative {
             positionA,
             positionB,
             nativeHandle,
-            crop?.toArray()
+            crop?.toArray(),
+            fullVideo,
+            filters
         )
     }
 
@@ -769,7 +780,9 @@ class MpvNative {
         positionA: Double,
         positionB: Double,
         handle: Long,
-        crop: DoubleArray?
+        crop: DoubleArray?,
+        fullVideo: Boolean,
+        filters: String
     ): LongArray?
 
     private external fun nativeFindPreviousKeyframeFrame(

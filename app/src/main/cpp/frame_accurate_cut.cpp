@@ -2,6 +2,9 @@
 
 extern "C" {
 #include <libavcodec/avcodec.h>
+#include <libavfilter/avfilter.h>
+#include <libavfilter/buffersink.h>
+#include <libavfilter/buffersrc.h>
 #include <libavformat/avformat.h>
 #include <libavutil/display.h>
 #include <libavutil/opt.h>
@@ -24,6 +27,54 @@ void check(int code, const char* operation) {
     av_strerror(code, message, sizeof(message));
     throw std::runtime_error(std::string(operation) + ": " + message);
 }
+
+struct CutFilters {
+    AVFilterGraph* graph = nullptr;
+    AVFilterContext* source = nullptr;
+    AVFilterContext* sink = nullptr;
+    AVFrame* filtered = nullptr;
+
+    ~CutFilters() {
+        av_frame_free(&filtered);
+        avfilter_graph_free(&graph);
+    }
+
+    void open(const std::string& chain, const AVFrame& frame, AVRational timeBase) {
+        graph = avfilter_graph_alloc();
+        filtered = av_frame_alloc();
+        if (!graph || !filtered) throw std::bad_alloc();
+        source = avfilter_graph_alloc_filter(graph, avfilter_get_by_name("buffer"), "source");
+        if (!source) throw std::bad_alloc();
+        auto* parameters = av_buffersrc_parameters_alloc();
+        if (!parameters) throw std::bad_alloc();
+        parameters->format = frame.format;
+        parameters->width = frame.width;
+        parameters->height = frame.height;
+        parameters->time_base = timeBase;
+        parameters->sample_aspect_ratio = frame.sample_aspect_ratio;
+        parameters->color_space = frame.colorspace;
+        parameters->color_range = frame.color_range;
+        const int status = av_buffersrc_parameters_set(source, parameters);
+        av_free(parameters);
+        check(status, "set filter source parameters");
+        check(avfilter_init_dict(source, nullptr), "initialize filter source");
+        check(avfilter_graph_create_filter(&sink, avfilter_get_by_name("buffersink"), "sink",
+            nullptr, nullptr, graph), "create filter sink");
+        AVFilterInOut* inputs = nullptr;
+        AVFilterInOut* outputs = nullptr;
+        const int parsed = avfilter_graph_parse2(graph, chain.c_str(), &inputs, &outputs);
+        int linked = AVERROR(EINVAL);
+        if (parsed >= 0 && inputs && !inputs->next && outputs && !outputs->next) {
+            linked = avfilter_link(source, 0, inputs->filter_ctx, inputs->pad_idx);
+            if (linked >= 0) linked = avfilter_link(outputs->filter_ctx, outputs->pad_idx, sink, 0);
+        }
+        avfilter_inout_free(&inputs);
+        avfilter_inout_free(&outputs);
+        check(parsed, "parse video filters");
+        check(linked, "connect video filters");
+        check(avfilter_graph_config(graph, nullptr), "configure video filters");
+    }
+};
 
 struct CutSession {
     int fd = -1;
@@ -114,9 +165,10 @@ struct CutSession {
 }
 
 AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
-                                   double positionA, double positionB, const VideoCrop& crop) {
-    if (fd < 0 || !std::isfinite(positionA) || !std::isfinite(positionB) ||
-        positionA < 0 || positionB < positionA) throw std::runtime_error("Invalid cut markers");
+                                   double positionA, double positionB, const VideoCrop& crop,
+                                   bool fullVideo, const std::string& filters) {
+    if (fd < 0 || (!fullVideo && (!std::isfinite(positionA) || !std::isfinite(positionB) ||
+        positionA < 0 || positionB < positionA))) throw std::runtime_error("Invalid cut markers");
     CutSession s;
     s.path = outputPath;
     s.open(fd);
@@ -137,8 +189,8 @@ AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
     const int64_t origin = s.input->start_time != AV_NOPTS_VALUE
         ? av_rescale_q(s.input->start_time, AV_TIME_BASE_Q, timeBase)
         : video->start_time != AV_NOPTS_VALUE ? video->start_time : 0;
-    const int64_t targetA = origin + av_rescale_q(std::llround(positionA * AV_TIME_BASE), AV_TIME_BASE_Q, timeBase);
-    const int64_t targetB = origin + av_rescale_q(std::llround(positionB * AV_TIME_BASE), AV_TIME_BASE_Q, timeBase);
+    const int64_t targetA = fullVideo ? 0 : origin + av_rescale_q(std::llround(positionA * AV_TIME_BASE), AV_TIME_BASE_Q, timeBase);
+    const int64_t targetB = fullVideo ? 0 : origin + av_rescale_q(std::llround(positionB * AV_TIME_BASE), AV_TIME_BASE_Q, timeBase);
     int64_t start = AV_NOPTS_VALUE, end = AV_NOPTS_VALUE, endExclusive = AV_NOPTS_VALUE;
     int64_t distanceA = INT64_MAX, distanceB = INT64_MAX;
     int64_t lastDuration = 0;
@@ -147,6 +199,12 @@ AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
     auto findBounds = [&](AVFrame* frame) {
         const int64_t pts = frame->best_effort_timestamp;
         if (pts == AV_NOPTS_VALUE) throw std::runtime_error("Frame without presentation timestamp");
+        if (fullVideo) {
+            if (start == AV_NOPTS_VALUE) start = pts;
+            end = pts;
+            lastDuration = frame->duration;
+            return true;
+        }
         if (end != AV_NOPTS_VALUE && end >= targetB) {
             endExclusive = pts;
             return false;
@@ -172,7 +230,7 @@ AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
     if (endExclusive == AV_NOPTS_VALUE)
         endExclusive = end + std::max<int64_t>(1, lastDuration > 0 ? lastDuration
             : av_rescale_q(1, av_inv_q(fps), timeBase));
-    if (targetA >= endExclusive || targetB > endExclusive)
+    if (!fullVideo && (targetA >= endExclusive || targetB > endExclusive))
         throw std::runtime_error("Cut marker beyond end of video");
 
     // Segunda passagem: decodifica o GOP anterior, mas exporta só os frames A..B.
@@ -252,11 +310,9 @@ AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
         }
     };
     bool videoDone = false, audioDone = audio == nullptr;
-    auto encodeSelected = [&](AVFrame* frame) {
-        int64_t pts = frame->best_effort_timestamp;
-        if (pts == AV_NOPTS_VALUE) throw std::runtime_error("Frame without PTS during cut");
-        if (pts > end) { videoDone = true; return false; }
-        if (pts < start) return true;
+    CutFilters videoFilters;
+    auto encodeFrame = [&](AVFrame* frame, int64_t pts, int64_t duration) {
+        if (pts < start || pts > end) return;
         if (frame->width != s.decoder->width || frame->height != s.decoder->height)
             throw std::runtime_error("Video dimensions changed during cut");
         frame->crop_left = cropX;
@@ -281,11 +337,38 @@ AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
         check(sws_scale(s.scaler, frame->data, frame->linesize, 0, frame->height,
             s.converted->data, s.converted->linesize), "convert pixels");
         s.converted->pts = pts - start;
-        s.converted->duration = pts == end ? endExclusive - end : frame->duration;
+        s.converted->duration = pts == end ? endExclusive - end : duration;
         s.converted->quality = s.encoder->global_quality;
         s.converted->color_range = AVCOL_RANGE_JPEG;
         writeEncoded(s.converted);
         ++written;
+    };
+    auto processFilters = [&](AVFrame* frame) {
+        check(av_buffersrc_add_frame_flags(videoFilters.source, frame, AV_BUFFERSRC_FLAG_KEEP_REF),
+            "send filter frame");
+        const AVRational filterTimeBase = av_buffersink_get_time_base(videoFilters.sink);
+        for (;;) {
+            const int result = av_buffersink_get_frame(videoFilters.sink, videoFilters.filtered);
+            if (result == AVERROR(EAGAIN) || result == AVERROR_EOF) return;
+            check(result, "read filtered frame");
+            if (videoFilters.filtered->pts == AV_NOPTS_VALUE)
+                throw std::runtime_error("Filtered frame without PTS");
+            encodeFrame(videoFilters.filtered, av_rescale_q(videoFilters.filtered->pts, filterTimeBase, timeBase),
+                av_rescale_q(videoFilters.filtered->duration, filterTimeBase, timeBase));
+            av_frame_unref(videoFilters.filtered);
+        }
+    };
+    auto encodeSelected = [&](AVFrame* frame) {
+        const int64_t pts = frame->best_effort_timestamp;
+        if (pts == AV_NOPTS_VALUE) throw std::runtime_error("Frame without PTS during cut");
+        if (pts > end) { videoDone = true; return false; }
+        if (filters.empty()) {
+            encodeFrame(frame, pts, frame->duration);
+        } else {
+            if (!videoFilters.graph) videoFilters.open(filters, *frame, timeBase);
+            frame->pts = pts;
+            processFilters(frame);
+        }
         return true;
     };
     while (!(videoDone && audioDone) && (status = av_read_frame(s.input, s.packet)) >= 0) {
@@ -310,6 +393,7 @@ AccurateCutResult cutFrameAccurately(int fd, const std::string& outputPath,
     }
     if (!(videoDone && audioDone) && status != AVERROR_EOF) check(status, "read cut packets");
     if (!videoDone) s.decode(nullptr, encodeSelected);
+    if (videoFilters.graph) processFilters(nullptr);
     writeEncoded(nullptr);
     if (written == 0) throw std::runtime_error("No frames exported");
     check(av_write_trailer(s.output), "write MOV trailer");

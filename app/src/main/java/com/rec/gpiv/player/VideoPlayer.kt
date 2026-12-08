@@ -32,13 +32,17 @@ interface VideoPlayer {
         frame: Long
     ): Long?
 
+    fun cutVideoFilters(): String? = ""
+
     fun testCutFrames(
         frameA: Long,
         frameB: Long,
         positionA: Double,
         positionB: Double,
         copyPackets: Boolean = false,
-        crop: com.rec.gpiv.model.CropRegion? = null
+        crop: com.rec.gpiv.model.CropRegion? = null,
+        fullVideo: Boolean = false,
+        filters: String = ""
     ): LongArray?
 
     fun screenshot()

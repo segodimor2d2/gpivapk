@@ -135,6 +135,10 @@ add_library(
     IMPORTED
 )
 
+add_library(avfilter SHARED IMPORTED)
+set_target_properties(avfilter PROPERTIES IMPORTED_LOCATION
+    "${CMAKE_CURRENT_LIST_DIR}/../jniLibs/arm64-v8a/libavfilter.so")
+
 add_library(swscale SHARED IMPORTED)
 set_target_properties(swscale PROPERTIES IMPORTED_LOCATION
     "${CMAKE_CURRENT_LIST_DIR}/../jniLibs/arm64-v8a/libswscale.so")
@@ -211,6 +215,7 @@ target_link_libraries(
     avcodec
     avformat
     swscale
+    avfilter
     avutil
     ${log-lib}
     ${android-lib}

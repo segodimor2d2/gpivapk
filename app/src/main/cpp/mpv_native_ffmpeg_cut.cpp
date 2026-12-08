@@ -5,14 +5,73 @@
 #include "mpv_context.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <stdexcept>
 #include <string>
+
+namespace {
+const mpv_node* getEntry(const mpv_node& node, const char* key) {
+    if (node.format != MPV_FORMAT_NODE_MAP) return nullptr;
+    for (int i = 0; i < node.u.list->num; ++i) {
+        if (std::strcmp(node.u.list->keys[i], key) == 0) return &node.u.list->values[i];
+    }
+    return nullptr;
+}
+
+struct ScopedMpvNode {
+    mpv_node node{};
+    ~ScopedMpvNode() { mpv_free_node_contents(&node); }
+};
+
+struct ScopedFilterString {
+    JNIEnv* env;
+    jstring value;
+    const char* text;
+    ~ScopedFilterString() { if (text) env->ReleaseStringUTFChars(value, text); }
+};
+}
+
+extern "C"
+JNIEXPORT jstring JNICALL
+Java_com_rec_gpiv_player_MpvNative_nativeGetCutVideoFilters(
+    JNIEnv* env, jobject, jlong handle
+) {
+    try {
+        auto* context = reinterpret_cast<MpvContext*>(handle);
+        ScopedMpvNode filters;
+        if (!context || !context->mpv ||
+            mpv_get_property(context->mpv, "vf", MPV_FORMAT_NODE, &filters.node) < 0 ||
+            filters.node.format != MPV_FORMAT_NODE_ARRAY)
+            throw std::runtime_error("Video filter list unavailable");
+
+        std::string chain;
+        for (int i = 0; i < filters.node.u.list->num; ++i) {
+            const auto& filter = filters.node.u.list->values[i];
+            const auto* enabled = getEntry(filter, "enabled");
+            if (enabled && enabled->format == MPV_FORMAT_FLAG && !enabled->u.flag) continue;
+
+            const auto* name = getEntry(filter, "name");
+            const auto* parameters = getEntry(filter, "params");
+            const auto* graph = parameters ? getEntry(*parameters, "graph") : nullptr;
+            if (!name || name->format != MPV_FORMAT_STRING || std::strcmp(name->u.string, "lavfi") != 0 ||
+                !graph || graph->format != MPV_FORMAT_STRING || !graph->u.string[0])
+                throw std::runtime_error("Unsupported video filter in cut");
+
+            if (!chain.empty()) chain += ',';
+            chain += graph->u.string;
+        }
+        return env->NewStringUTF(chain.c_str());
+    } catch (const std::exception& error) {
+        __android_log_print(ANDROID_LOG_ERROR, "GPIV_NATIVE", "Cut filter snapshot: %s", error.what());
+        return nullptr;
+    }
+}
 
 extern "C"
 JNIEXPORT jlongArray JNICALL
 Java_com_rec_gpiv_player_MpvNative_nativeTestCutFrames(
     JNIEnv* env, jobject thiz, jint fd, jlong frameA, jlong frameB,
-    jdouble positionA, jdouble positionB, jlong handle, jdoubleArray selection
+    jdouble positionA, jdouble positionB, jlong handle, jdoubleArray selection, jboolean fullVideo, jstring videoFilters
 ) {
     try {
         VideoCrop crop;
@@ -40,7 +99,7 @@ Java_com_rec_gpiv_player_MpvNative_nativeTestCutFrames(
             if (left >= right || top >= bottom) throw std::runtime_error("Selection outside video");
             const double angle = property("video-out-params/rotate") * std::acos(-1.0) / 180.0;
             const double c = std::cos(angle), s = std::sin(angle);
-            // Invert display rotation before cropping decoded source pixels.
+            // Invert display rotation before cropping filtered video pixels.
             crop = {1, 1, 0, 0};
             for (double x : {left, right}) for (double y : {top, bottom}) {
                 const double u = std::clamp(c * (x - 0.5) + s * (y - 0.5) + 0.5, 0.0, 1.0);
@@ -48,20 +107,11 @@ Java_com_rec_gpiv_player_MpvNative_nativeTestCutFrames(
                 crop.left = std::min(crop.left, u); crop.right = std::max(crop.right, u);
                 crop.top = std::min(crop.top, v); crop.bottom = std::max(crop.bottom, v);
             }
-            char* filters = mpv_get_property_string(context->mpv, "vf");
-            const std::string vf = filters ? filters : "";
-            mpv_free(filters);
-            if (vf.find("gpiv-mirror-horizontal") != std::string::npos) {
-                const double oldLeft = crop.left;
-                crop.left = 1 - crop.right; crop.right = 1 - oldLeft;
-            }
-            if (vf.find("gpiv-mirror-vertical") != std::string::npos) {
-                const double oldTop = crop.top;
-                crop.top = 1 - crop.bottom; crop.bottom = 1 - oldTop;
-            }
         }
+        ScopedFilterString filters{env, videoFilters, env->GetStringUTFChars(videoFilters, nullptr)};
+        if (!filters.text) return nullptr;
         const auto result = cutFrameAccurately(fd, "/data/data/com.rec.gpiv/cache/frameA.mov",
-            positionA, positionB, crop);
+            positionA, positionB, crop, fullVideo, filters.text);
         jlongArray array = env->NewLongArray(6);
         if (array) {
             jlong values[] = {frameA, result.startPts, frameB, result.endPts,

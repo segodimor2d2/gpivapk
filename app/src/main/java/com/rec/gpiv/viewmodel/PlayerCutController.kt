@@ -29,20 +29,29 @@ class PlayerCutController(
         val folder = currentTreeUri()
         val originalName = currentFileName() ?: "video"
         onStatus(copyPackets, OperationStatus.RUNNING)
-        if (markers == null || folder == null || markers.first.position > markers.second.position) {
+        val fullVideo = markers == null && !copyPackets
+        if (folder == null || (markers == null && !fullVideo) ||
+            (markers != null && markers.first.position > markers.second.position)) {
             onStatus(copyPackets, OperationStatus.ERROR)
             return
         }
         running = true
         scope.launch {
             try {
+                val filters = if (copyPackets) "" else checkNotNull(player.cutVideoFilters())
                 val success = withContext(Dispatchers.IO) {
                     val cutFile = File(cacheDir, "frameA.mov")
                     // A failed native cut must never export a previous result.
                     if (cutFile.exists() && !cutFile.delete()) return@withContext false
                     val result = player.testCutFrames(
-                        markers.first.frame, markers.second.frame,
-                        markers.first.position, markers.second.position, copyPackets, crop
+                        frameA = markers?.first?.frame ?: -1L,
+                        frameB = markers?.second?.frame ?: -1L,
+                        positionA = markers?.first?.position ?: 0.0,
+                        positionB = markers?.second?.position ?: 0.0,
+                        copyPackets = copyPackets,
+                        crop = crop,
+                        fullVideo = fullVideo,
+                        filters = filters
                     )
                     if (result == null || result.size < 6 || !cutFile.isFile || cutFile.length() == 0L) {
                         return@withContext false
