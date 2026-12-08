@@ -308,6 +308,7 @@ class MainActivity : ComponentActivity() {
                         onRotate = viewModel.mpvNative::rotateClockwise,
                         onAdjustGrados = viewModel::adjustGrados,
                         onAdjustVelocidade = viewModel::adjustVelocidade,
+                        onAdjustSeekvv = viewModel::adjustSeekvv,
                         onExportRotation = viewModel::exportRotation,
                         onTogglePlayPause = viewModel::togglePlayPause,
                         onSeekBackward = viewModel::seekBackward,

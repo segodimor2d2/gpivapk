@@ -23,7 +23,6 @@ import com.rec.gpiv.player.BLUR_PROP
 import com.rec.gpiv.player.DEBAND_PROP
 import com.rec.gpiv.player.ROTATION_PROP
 import com.rec.gpiv.player.SEEK_GESTURE_SENSITIVITY
-import com.rec.gpiv.player.SEEK_SECONDS
 
 @Composable
 fun PlayerGestures(
@@ -31,8 +30,8 @@ fun PlayerGestures(
     gestureTool: GestureTool,
     onDoubleTap: () -> Unit,
     onTwoFingerTap: () -> Unit,
-    onSeekBackward: (Double) -> Unit,
-    onSeekForward: (Double) -> Unit,
+    onSeekBackward: () -> Unit,
+    onSeekForward: () -> Unit,
     position: Double,
     duration: Double,
     onSeekTo: (Double) -> Unit,
@@ -174,12 +173,12 @@ fun PlayerGestures(
                                                 propAmount * SEEK_GESTURE_SENSITIVITY
 
                                             while (seekAccumulator >= 1.0) {
-                                                onSeekForward(SEEK_SECONDS)
+                                                onSeekForward()
                                                 seekAccumulator -= 1.0
                                             }
 
                                             while (seekAccumulator <= -1.0) {
-                                                onSeekBackward(SEEK_SECONDS)
+                                                onSeekBackward()
                                                 seekAccumulator += 1.0
                                             }
                                         }

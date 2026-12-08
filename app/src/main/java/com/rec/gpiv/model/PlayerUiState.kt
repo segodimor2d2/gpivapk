@@ -47,6 +47,7 @@ data class PlayerUiState(
     val saturation: Double = 0.0,
     val grados: Int = 0,
     val velocidade: Double = 1.0,
+    val seekvv: Int = 1,
     val rotationExportStatus: OperationStatus = OperationStatus.IDLE,
 )
 

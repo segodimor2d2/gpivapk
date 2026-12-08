@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.sp
 import com.rec.gpiv.model.PlayerUiState
 import com.rec.gpiv.player.SEEK_FRAMES
 import com.rec.gpiv.player.SEEK_FRAMES_PLUS
-import com.rec.gpiv.player.SEEK_SECONDS
 import androidx.compose.foundation.layout.FlowRow
 import android.text.format.Formatter
 import androidx.compose.ui.platform.LocalContext
@@ -58,8 +57,8 @@ fun PlayerControlsOverlay(
     onSetMarkerB: () -> Unit,
     onTestCut: () -> Unit,
     onTestCopyCut: () -> Unit,
-    onSeekBackward: (Double) -> Unit,
-    onSeekForward: (Double) -> Unit,
+    onSeekBackward: () -> Unit,
+    onSeekForward: () -> Unit,
     onDisableABLoop: () -> Unit,
     onSaveFileTag: (String) -> Unit,
     onMakeTags: () -> Unit,
@@ -71,6 +70,7 @@ fun PlayerControlsOverlay(
     onRotate: () -> Unit,
     onAdjustGrados: (Int) -> Unit,
     onAdjustVelocidade: (Double) -> Unit,
+    onAdjustSeekvv: (Int) -> Unit,
     onExportRotation: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onVolumeDown: () -> Unit,
@@ -965,6 +965,50 @@ fun PlayerControlsOverlay(
 
                 if (controlSubRowE) {
 
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+
+                        StatusText(
+                            text = "-seekpp",
+                            modifier = Modifier.clickable { }
+                        )
+
+                        StatusText(
+                            text = "seekpp",
+                            // text = "seek ${uiState.seekpp}",
+                        )
+
+                        StatusText(
+                            text = "+seekpp",
+                            modifier = Modifier.clickable { }
+                        )
+
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+
+                        StatusText(
+                            text = "-seekvv",
+                            modifier = Modifier.clickable { onAdjustSeekvv(-1) }
+                        )
+
+                        StatusText(
+                            text = "seek ${uiState.seekvv}",
+                        )
+
+                        StatusText(
+                            text = "+seekvv",
+                            modifier = Modifier.clickable { onAdjustSeekvv(1) }
+                        )
+
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1109,12 +1153,12 @@ fun PlayerControlsOverlay(
 
                         StatusText(
                             text = "<<",
-                            modifier = Modifier.clickable(onClick = { onSeekBackward(SEEK_SECONDS) })
+                            modifier = Modifier.clickable(onClick = onSeekBackward)
                         )
 
                         StatusText(
                             text = ">>",
-                            modifier = Modifier.clickable(onClick = { onSeekForward(SEEK_SECONDS) })
+                            modifier = Modifier.clickable(onClick = onSeekForward)
                         )
 
                         StatusText(

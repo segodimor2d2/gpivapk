@@ -199,6 +199,10 @@ class PlayerViewModel(
     val uiState: StateFlow<PlayerUiState> =
         _uiState.asStateFlow()
 
+    fun adjustSeekvv(step: Int) {
+        _uiState.update { it.copy(seekvv = (it.seekvv + step).coerceAtLeast(1)) }
+    }
+
     fun adjustVelocidade(step: Double) {
         val state = _uiState.updateAndGet { it.copy(velocidade = it.velocidade + step) }
         mpvNative.setPlaybackSpeed(state.velocidade)
@@ -1263,14 +1267,14 @@ class PlayerViewModel(
         player.pause()
     }
 
-    fun seekBackward(seconds: Double) {
+    fun seekBackward() {
         frameSyncPending = true
-        player.seekBackward(seconds)
+        player.seekBackward(_uiState.value.seekvv.toDouble())
     }
 
-    fun seekForward(seconds: Double) {
+    fun seekForward() {
         frameSyncPending = true
-        player.seekForward(seconds)
+        player.seekForward(_uiState.value.seekvv.toDouble())
     }
 
     fun seekTo(position: Double) {

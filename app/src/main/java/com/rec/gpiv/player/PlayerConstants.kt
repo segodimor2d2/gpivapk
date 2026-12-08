@@ -2,7 +2,7 @@ package com.rec.gpiv.player
 
 const val SEEK_FRAMES = 1
 const val SEEK_FRAMES_PLUS = 20
-const val SEEK_SECONDS = 1.0
+const val SEEK_GESTURE_SENSITIVITY = 40.0
 
 const val FILE_JUMP = 10
 
@@ -52,4 +52,3 @@ const val ZOOM_DOUBLE_TAP_DRAG = 6.0
 // Graus de rotação ao arrastar uma distância equivalente à altura da área de gestos.
 const val ROTATION_PROP = 180.0
 
-const val SEEK_GESTURE_SENSITIVITY = 40.0
