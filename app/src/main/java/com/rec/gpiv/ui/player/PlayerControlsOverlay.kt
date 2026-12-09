@@ -1136,16 +1136,17 @@ fun PlayerControlsOverlay(
                     ) {
 
                         StatusText(
+                            text = "<<",
+                            modifier = Modifier.clickable(onClick = onSeekBackward)
+                        )
+
+                        StatusText(
                             text = "+",
                             modifier = Modifier.clickable { onNextFile() }
                         )
                         StatusText(
                             text = "-",
                             modifier = Modifier.clickable { onPreviousFile() }
-                        )
-                        StatusText(
-                            text = "<<",
-                            modifier = Modifier.clickable(onClick = onSeekBackward)
                         )
 
                         StatusText(
