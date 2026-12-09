@@ -1169,6 +1169,11 @@ fun PlayerControlsOverlay(
 
 
                         StatusText(
+                            text = "<=",
+                            modifier = Modifier.clickable(onClick = { onFrameBackward(SEEK_FRAMES_PLUS) })
+                        )
+
+                        StatusText(
                             text = "<",
                             modifier = Modifier.clickable(onClick = { onFrameBackward(SEEK_FRAMES) })
                         )
@@ -1176,11 +1181,6 @@ fun PlayerControlsOverlay(
                         StatusText(
                             text = ">",
                             modifier = Modifier.clickable(onClick = { onFrameForward(SEEK_FRAMES) })
-                        )
-
-                        StatusText(
-                            text = "<=",
-                            modifier = Modifier.clickable(onClick = { onFrameBackward(SEEK_FRAMES_PLUS) })
                         )
 
                         StatusText(
