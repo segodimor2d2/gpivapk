@@ -478,6 +478,153 @@ fun PlayerControlsOverlay(
                     Arrangement.spacedBy(6.dp)
             ) {
 
+                if (controlSubRowE) {
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+                        StatusText(
+                            text = "-",
+                            modifier = Modifier.clickable { onAdjustGrados(-90) }
+                        )
+
+                        FeedbackButton(
+                            text = "${uiState.grados}°",
+                            status = uiState.rotationExportStatus,
+                            enabled = uiState.grados != 0,
+                            onClick = onExportRotation
+                        )
+
+                        StatusText(
+                            text = "+",
+                            modifier = Modifier.clickable { onAdjustGrados(90) }
+                        )
+
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+
+                        StatusText(
+                            text = "-",
+                            modifier = Modifier.clickable { onAdjustSeekpp(-10) }
+                        )
+
+                        StatusText(
+                            text = "p ${uiState.seekpp} p",
+                        )
+
+                        StatusText(
+                            text = "+",
+                            modifier = Modifier.clickable { onAdjustSeekpp(10) }
+                        )
+
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+
+                        StatusText(
+                            text = "-",
+                            modifier = Modifier.clickable { onAdjustSeekvv(-1) }
+                        )
+
+                        StatusText(
+                            text = "<< ${uiState.seekvv} >>",
+                        )
+
+                        StatusText(
+                            text = "+",
+                            modifier = Modifier.clickable { onAdjustSeekvv(1) }
+                        )
+
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+
+                        StatusText(
+                            text = "-",
+                            modifier = Modifier.clickable { onVolumeDown() }
+                        )
+
+                        StatusText(
+                            text = "v ${uiState.volume} v",
+                            modifier = Modifier.clickable { onMute() }
+                        )
+
+                        StatusText(
+                            text = "+",
+                            modifier = Modifier.clickable { onVolumeUp() }
+                        )
+
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+
+                        StatusText(
+                            text = "-",
+                            modifier = Modifier.clickable { onAdjustVelocidade(-0.25) }
+                        )
+
+                        StatusText(
+                            text = "s %.2f s".format(uiState.velocidade),
+                        )
+
+                        StatusText(
+                            text = "+",
+                            modifier = Modifier.clickable { onAdjustVelocidade(0.25) }
+                        )
+
+                    }
+
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+                        StatusText(
+                            text = "<",
+                            backgroundColor = if (uiState.filename?.startsWith(".") == true) Color(0x9900994C) else Color.Transparent,
+                            modifier = Modifier.clickable(onClick = onToggleFileHidden)
+                        )
+
+                        StatusText(
+                            text = "cc",
+                            modifier = Modifier.clickable(
+                                enabled = uiState.filename != null,
+                                onClick = onCopyFilePath
+                            )
+                        )
+
+                        StatusText(
+                            text = "op",
+                            modifier = Modifier.clickable(
+                                enabled = uiState.filename != null,
+                                onClick = onOpenFolder
+                            )
+                        )
+
+
+                    }
+
+                }
 
                 if (controlSubRowC) {
 
@@ -964,153 +1111,6 @@ fun PlayerControlsOverlay(
                     }
                 }
 
-                if (controlSubRowE) {
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
-                    ) {
-
-                        StatusText(
-                            text = "-",
-                            modifier = Modifier.clickable { onAdjustGrados(-90) }
-                        )
-
-                        FeedbackButton(
-                            text = "${uiState.grados}°",
-                            status = uiState.rotationExportStatus,
-                            enabled = uiState.grados != 0,
-                            onClick = onExportRotation
-                        )
-
-                        StatusText(
-                            text = "+",
-                            modifier = Modifier.clickable { onAdjustGrados(90) }
-                        )
-
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
-                    ) {
-
-
-                        StatusText(
-                            text = "-",
-                            modifier = Modifier.clickable { onAdjustSeekpp(-10) }
-                        )
-
-                        StatusText(
-                            text = "pp ${uiState.seekpp}",
-                        )
-
-                        StatusText(
-                            text = "+",
-                            modifier = Modifier.clickable { onAdjustSeekpp(10) }
-                        )
-
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
-                    ) {
-
-
-                        StatusText(
-                            text = "-",
-                            modifier = Modifier.clickable { onAdjustSeekvv(-1) }
-                        )
-
-                        StatusText(
-                            text = "<< ${uiState.seekvv}",
-                        )
-
-                        StatusText(
-                            text = "+",
-                            modifier = Modifier.clickable { onAdjustSeekvv(1) }
-                        )
-
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
-                    ) {
-
-
-                        StatusText(
-                            text = "-",
-                            modifier = Modifier.clickable { onVolumeDown() }
-                        )
-
-                        StatusText(
-                            text = "vol ${uiState.volume}",
-                            modifier = Modifier.clickable { onMute() }
-                        )
-
-                        StatusText(
-                            text = "+",
-                            modifier = Modifier.clickable { onVolumeUp() }
-                        )
-
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
-                    ) {
-
-
-                        StatusText(
-                            text = "-",
-                            modifier = Modifier.clickable { onAdjustVelocidade(-0.25) }
-                        )
-
-                        StatusText(
-                            text = "vel %.2f".format(uiState.velocidade),
-                        )
-
-                        StatusText(
-                            text = "+",
-                            modifier = Modifier.clickable { onAdjustVelocidade(0.25) }
-                        )
-
-                    }
-
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
-                    ) {
-
-                        StatusText(
-                            text = "<",
-                            backgroundColor = if (uiState.filename?.startsWith(".") == true) Color(0x9900994C) else Color.Transparent,
-                            modifier = Modifier.clickable(onClick = onToggleFileHidden)
-                        )
-
-                        StatusText(
-                            text = "cc",
-                            modifier = Modifier.clickable(
-                                enabled = uiState.filename != null,
-                                onClick = onCopyFilePath
-                            )
-                        )
-
-                        StatusText(
-                            text = "op",
-                            modifier = Modifier.clickable(
-                                enabled = uiState.filename != null,
-                                onClick = onOpenFolder
-                            )
-                        )
-
-
-                    }
-
-                }
 
 
 
@@ -1137,6 +1137,15 @@ fun PlayerControlsOverlay(
                             text = "-",
                             modifier = Modifier.clickable { onPreviousFile() }
                         )
+                        StatusText(
+                            text = "<<",
+                            modifier = Modifier.clickable(onClick = onSeekBackward)
+                        )
+
+                        StatusText(
+                            text = ">>",
+                            modifier = Modifier.clickable(onClick = onSeekForward)
+                        )
 
                     }
 
@@ -1151,15 +1160,6 @@ fun PlayerControlsOverlay(
                     ) {
 
 
-                        StatusText(
-                            text = "<<",
-                            modifier = Modifier.clickable(onClick = onSeekBackward)
-                        )
-
-                        StatusText(
-                            text = ">>",
-                            modifier = Modifier.clickable(onClick = onSeekForward)
-                        )
 
                         StatusText(
                             text = "<",
