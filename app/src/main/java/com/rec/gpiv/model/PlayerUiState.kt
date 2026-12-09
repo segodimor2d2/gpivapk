@@ -1,5 +1,8 @@
 package com.rec.gpiv.model
 
+import com.rec.gpiv.player.SEEK_GESTURE_SENSITIVITY
+import com.rec.gpiv.player.SEEK_SECONDS
+
 enum class OperationStatus { IDLE, RUNNING, SUCCESS, ERROR }
 
 data class ThumbnailEntry(val uri: android.net.Uri, val name: String, val thumbnailPath: String? = null, val processed: Boolean = false, val mediaType: String? = null, val modifiedTime: Long = 0)
@@ -47,8 +50,8 @@ data class PlayerUiState(
     val saturation: Double = 0.0,
     val grados: Int = 0,
     val velocidade: Double = 1.0,
-    val seekvv: Int = 1,
-    val seekpp: Int = 40,
+    val seekvv: Int = SEEK_SECONDS,
+    val seekpp: Int = SEEK_GESTURE_SENSITIVITY,
     val rotationExportStatus: OperationStatus = OperationStatus.IDLE,
 )
 

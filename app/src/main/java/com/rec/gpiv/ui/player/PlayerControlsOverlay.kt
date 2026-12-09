@@ -72,6 +72,7 @@ fun PlayerControlsOverlay(
     onAdjustVelocidade: (Double) -> Unit,
     onAdjustSeekvv: (Int) -> Unit,
     onAdjustSeekpp: (Int) -> Unit,
+    onResetSeekSettings: () -> Unit,
     onExportRotation: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onVolumeDown: () -> Unit,
@@ -619,6 +620,11 @@ fun PlayerControlsOverlay(
                                 enabled = uiState.filename != null,
                                 onClick = onOpenFolder
                             )
+                        )
+
+                        StatusText(
+                            text = "!",
+                            modifier = Modifier.clickable(onClick = onResetSeekSettings)
                         )
 
 

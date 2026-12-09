@@ -1,5 +1,8 @@
 package com.rec.gpiv.player
 
+const val SEEK_GESTURE_SENSITIVITY = 40
+const val SEEK_SECONDS = 1
+
 const val SEEK_FRAMES = 1
 const val SEEK_FRAMES_PLUS = 20
 

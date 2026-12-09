@@ -69,6 +69,7 @@ fun PlayerScreen(
     onAdjustVelocidade: (Double) -> Unit,
     onAdjustSeekvv: (Int) -> Unit,
     onAdjustSeekpp: (Int) -> Unit,
+    onResetSeekSettings: () -> Unit,
     onExportRotation: () -> Unit,
 
     onTogglePlayPause: () -> Unit,
@@ -206,6 +207,7 @@ fun PlayerScreen(
                 onAdjustVelocidade = onAdjustVelocidade,
                 onAdjustSeekvv = onAdjustSeekvv,
                 onAdjustSeekpp = onAdjustSeekpp,
+                onResetSeekSettings = onResetSeekSettings,
                 onExportRotation = onExportRotation,
                 onTogglePlayPause = onTogglePlayPause,
                 onVolumeDown = onVolumeDown,

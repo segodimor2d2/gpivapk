@@ -1,5 +1,6 @@
 package com.rec.gpiv.viewmodel
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -19,6 +20,8 @@ import com.rec.gpiv.player.MpvNative
 import com.rec.gpiv.player.MpvPlayer
 import com.rec.gpiv.player.PlayerEvent
 import com.rec.gpiv.player.VideoPlayer
+import com.rec.gpiv.player.SEEK_GESTURE_SENSITIVITY
+import com.rec.gpiv.player.SEEK_SECONDS
 import com.rec.gpiv.player.FILE_JUMP
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,6 +36,9 @@ import kotlinx.coroutines.delay
 import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToLong
+
+private const val KEY_SEEK_GESTURE_SENSITIVITY = "seek_gesture_sensitivity"
+private const val KEY_SEEK_SECONDS = "seek_seconds"
 
 class PlayerViewModel(
     application: Application
@@ -193,18 +199,34 @@ class PlayerViewModel(
 
     private var pendingUri: Uri? = null
 
-    private val _uiState =
-        MutableStateFlow(PlayerUiState())
+    private val seekPreferences = application.getSharedPreferences("player_seek", Context.MODE_PRIVATE)
+
+    private val _uiState = MutableStateFlow(
+        PlayerUiState(
+            seekpp = seekPreferences.getInt(KEY_SEEK_GESTURE_SENSITIVITY, SEEK_GESTURE_SENSITIVITY),
+            seekvv = seekPreferences.getInt(KEY_SEEK_SECONDS, SEEK_SECONDS)
+        )
+    )
 
     val uiState: StateFlow<PlayerUiState> =
         _uiState.asStateFlow()
 
     fun adjustSeekpp(step: Int) {
-        _uiState.update { it.copy(seekpp = (it.seekpp + step).coerceAtLeast(10)) }
+        val state = _uiState.updateAndGet { it.copy(seekpp = (it.seekpp + step).coerceAtLeast(10)) }
+        seekPreferences.edit().putInt(KEY_SEEK_GESTURE_SENSITIVITY, state.seekpp).apply()
     }
 
     fun adjustSeekvv(step: Int) {
-        _uiState.update { it.copy(seekvv = (it.seekvv + step).coerceAtLeast(1)) }
+        val state = _uiState.updateAndGet { it.copy(seekvv = (it.seekvv + step).coerceAtLeast(1)) }
+        seekPreferences.edit().putInt(KEY_SEEK_SECONDS, state.seekvv).apply()
+    }
+
+    fun resetSeekSettings() {
+        seekPreferences.edit()
+            .remove(KEY_SEEK_GESTURE_SENSITIVITY)
+            .remove(KEY_SEEK_SECONDS)
+            .apply()
+        _uiState.update { it.copy(seekpp = SEEK_GESTURE_SENSITIVITY, seekvv = SEEK_SECONDS) }
     }
 
     fun adjustVelocidade(step: Double) {
