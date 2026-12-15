@@ -227,6 +227,7 @@ class PlayerViewModel(
             .remove(KEY_SEEK_SECONDS)
             .apply()
         _uiState.update { it.copy(seekpp = SEEK_GESTURE_SENSITIVITY, seekvv = SEEK_SECONDS) }
+        controls.resetVolume()
     }
 
     fun adjustVelocidade(step: Double) {

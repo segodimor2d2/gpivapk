@@ -558,29 +558,6 @@ fun PlayerControlsOverlay(
 
                         StatusText(
                             text = "-",
-                            modifier = Modifier.clickable { onVolumeDown() }
-                        )
-
-                        StatusText(
-                            text = "v ${uiState.volume} v",
-                            modifier = Modifier.clickable { onMute() }
-                        )
-
-                        StatusText(
-                            text = "+",
-                            modifier = Modifier.clickable { onVolumeUp() }
-                        )
-
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
-                    ) {
-
-
-                        StatusText(
-                            text = "-",
                             modifier = Modifier.clickable { onAdjustVelocidade(-0.25) }
                         )
 
@@ -595,6 +572,28 @@ fun PlayerControlsOverlay(
 
                     }
 
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+
+                        StatusText(
+                            text = "-",
+                            modifier = Modifier.clickable { onVolumeDown() }
+                        )
+
+                        StatusText(
+                            text = "v ${uiState.volume} v",
+                            modifier = Modifier.clickable { onMute() }
+                        )
+
+                        StatusText(
+                            text = "+",
+                            modifier = Modifier.clickable { onVolumeUp() }
+                        )
+
+                    }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),

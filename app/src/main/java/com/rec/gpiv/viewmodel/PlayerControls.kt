@@ -46,6 +46,13 @@ class PlayerControls(
         }
     }
 
+    fun resetVolume() {
+        val volume = 100.0
+        player.setVolume(volume)
+        if (readState().muted) player.mute()
+        writeState(readState().copy(volume = volume, muted = false))
+    }
+
     fun brightnessUp() = changeBrightness(BRIGHTNESS_STEP)
     fun brightnessDown() = changeBrightness(-BRIGHTNESS_STEP)
     fun contrastUp() = changeContrast(CONTRAST_STEP)
