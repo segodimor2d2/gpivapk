@@ -28,6 +28,7 @@ struct MpvContext {
 
     double rotationGestureRemainder = 0.0;
     double saturationGestureRemainder = 0.0;
+    bool volumeBoostActive = false;
 
     mpv_render_context* renderContext;
 

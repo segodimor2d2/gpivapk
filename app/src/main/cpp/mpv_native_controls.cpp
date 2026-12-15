@@ -43,27 +43,34 @@ Java_com_rec_gpiv_player_MpvNative_nativeSetVolume(
         return;
     }
 
-    std::string volume =
-        std::to_string(value);
+    constexpr double normalVolume = 100.0;
+    constexpr const char* boostLabel = "@gpiv-volume";
+    const bool boost = value > normalVolume;
 
-    const char* command[] = {
-        "set",
-        "volume",
-        volume.c_str(),
-        nullptr
-    };
+    if (boost) {
+        // Replace the labelled filter so each step applies the requested gain once.
+        const std::string filter = std::string(boostLabel) + ":lavfi=[volume=" +
+            std::to_string(value / normalVolume) + "]";
+        const char* command[] = {"af", "add", filter.c_str(), nullptr};
+        const int status = mpv_command(context->mpv, command);
+        if (status < 0) {
+            LOGI("JNI: volume boost %.1f failed: %s", value, mpv_error_string(status));
+            return;
+        }
+        context->volumeBoostActive = true;
+    } else if (context->volumeBoostActive) {
+        const char* command[] = {"af", "remove", boostLabel, nullptr};
+        const int status = mpv_command(context->mpv, command);
+        if (status < 0) {
+            LOGI("JNI: volume boost removal failed: %s", mpv_error_string(status));
+            return;
+        }
+        context->volumeBoostActive = false;
+    }
 
-    int status =
-        mpv_command(
-            context->mpv,
-            command
-        );
-
-    LOGI(
-        "JNI: set volume %.1f -> %d",
-        value,
-        status
-    );
+    double volume = boost ? normalVolume : value;
+    const int status = mpv_set_property(context->mpv, "volume", MPV_FORMAT_DOUBLE, &volume);
+    LOGI("JNI: set volume %.1f -> %d (%s)", value, status, mpv_error_string(status));
 }
 
 extern "C"

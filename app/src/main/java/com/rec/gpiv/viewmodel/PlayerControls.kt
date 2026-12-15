@@ -4,7 +4,6 @@ import com.rec.gpiv.model.PlayerUiState
 import com.rec.gpiv.player.BRIGHTNESS_STEP
 import com.rec.gpiv.player.CONTRAST_STEP
 import com.rec.gpiv.player.GAMMA_STEP
-import com.rec.gpiv.player.MAX_VOLUME
 import com.rec.gpiv.player.MpvNative
 import com.rec.gpiv.player.SATURATION_STEP
 import com.rec.gpiv.player.VideoPlayer
@@ -21,7 +20,7 @@ class PlayerControls(
 
     fun volumeUp(amount: Double = 5.0) {
         val state = readState()
-        val volume = minOf(state.volume + amount, MAX_VOLUME)
+        val volume = state.volume + amount
         player.setVolume(volume)
         writeState(state.copy(volume = volume))
     }
