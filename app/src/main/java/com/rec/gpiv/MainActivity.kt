@@ -118,6 +118,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.setPlaybackUiVisible(true)
+    }
+
+    override fun onStop() {
+        viewModel.setPlaybackUiVisible(false)
+        super.onStop()
+    }
+
     override fun onDestroy() {
         browserDialog?.dismiss()
         browserDialog = null

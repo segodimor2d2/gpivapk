@@ -12,6 +12,7 @@ import kotlinx.coroutines.ensureActive
 import com.rec.gpiv.model.PlayerUiState
 import com.rec.gpiv.model.OperationStatus
 import com.rec.gpiv.data.FolderRepository
+import com.rec.gpiv.player.BackgroundPlaybackService
 import com.rec.gpiv.player.FileEligibility
 import com.rec.gpiv.player.FileItem
 import com.rec.gpiv.player.FileList
@@ -19,6 +20,7 @@ import com.rec.gpiv.player.LocalFolderFiles
 import com.rec.gpiv.player.MpvNative
 import com.rec.gpiv.player.MpvPlayer
 import com.rec.gpiv.player.PlayerEvent
+import com.rec.gpiv.player.PlayerMediaSession
 import com.rec.gpiv.player.VideoPlayer
 import com.rec.gpiv.player.SEEK_GESTURE_SENSITIVITY
 import com.rec.gpiv.player.SEEK_SECONDS
@@ -29,6 +31,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
@@ -210,6 +214,39 @@ class PlayerViewModel(
 
     val uiState: StateFlow<PlayerUiState> =
         _uiState.asStateFlow()
+
+    private val playbackOwner = Any()
+    private var playbackUiVisible = false
+    private val mediaSession = PlayerMediaSession(
+        application,
+        onTogglePlayPause = ::togglePlaybackFromMediaSession,
+        onNextFile = ::nextFile,
+        onPreviousFile = ::previousFile
+    )
+
+    private fun togglePlaybackFromMediaSession() {
+        val state = _uiState.value
+        if (state.filename == null) return
+        if (!state.playing) {
+            BackgroundPlaybackService.acquire(getApplication<Application>(), playbackOwner)
+        }
+        togglePlayPause()
+    }
+
+    fun setPlaybackUiVisible(visible: Boolean) {
+        playbackUiVisible = visible
+        val state = _uiState.value
+        updateBackgroundPlayback(state.filename, state.playing, state.loading)
+    }
+
+    private fun updateBackgroundPlayback(filename: String?, playing: Boolean, loading: Boolean) {
+        val application = getApplication<Application>()
+        if (filename == null || (!playing && !loading)) {
+            BackgroundPlaybackService.release(application, playbackOwner)
+        } else if (playing && playbackUiVisible) {
+            BackgroundPlaybackService.acquire(application, playbackOwner)
+        }
+    }
 
     fun adjustSeekpp(step: Int) {
         val state = _uiState.updateAndGet { it.copy(seekpp = (it.seekpp + step).coerceAtLeast(10)) }
@@ -507,6 +544,14 @@ class PlayerViewModel(
     init {
 
         observePlayerEvents()
+        viewModelScope.launch {
+            uiState.map { Triple(it.filename, it.playing, it.loading) }
+                .distinctUntilChanged()
+                .collect { (filename, playing, loading) ->
+                    mediaSession.update(filename, playing)
+                    updateBackgroundPlayback(filename, playing, loading)
+                }
+        }
 
         player.initialize(
             application.cacheDir.absolutePath
@@ -1494,6 +1539,8 @@ class PlayerViewModel(
 
     override fun onCleared() {
 
+        mediaSession.release()
+        BackgroundPlaybackService.release(getApplication<Application>(), playbackOwner)
         player.release()
 
         super.onCleared()
