@@ -52,6 +52,7 @@ data class PlayerUiState(
     val velocidade: Double = 1.0,
     val seekvv: Int = SEEK_SECONDS,
     val seekpp: Int = SEEK_GESTURE_SENSITIVITY,
+    val joinStatus: OperationStatus = OperationStatus.IDLE,
     val rotationExportStatus: OperationStatus = OperationStatus.IDLE,
 )
 

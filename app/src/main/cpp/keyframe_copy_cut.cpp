@@ -4,6 +4,7 @@ extern "C" {
 #include <libavformat/avformat.h>
 #include <libavutil/display.h>
 }
+#include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdio>
@@ -262,4 +263,141 @@ void copyRotatedVideo(int fd, const std::string& outputPath, int degrees) {
     check(av_write_trailer(s.output), "write trailer");
     check(avio_closep(&s.output->pb), "close output");
     s.complete = true;
+}
+
+
+namespace {
+std::vector<unsigned> joinStreamIndices(const AVFormatContext* input) {
+    std::vector<unsigned> indices;
+    bool hasVideo = false;
+    // Group by type so that different container track orders can still match.
+    for (const auto type : {AVMEDIA_TYPE_VIDEO, AVMEDIA_TYPE_AUDIO}) {
+        for (unsigned i = 0; i < input->nb_streams; ++i) {
+            const auto* stream = input->streams[i];
+            if (stream->codecpar->codec_type != type ||
+                (stream->disposition & AV_DISPOSITION_ATTACHED_PIC)) continue;
+            indices.push_back(i);
+            hasVideo |= type == AVMEDIA_TYPE_VIDEO;
+        }
+    }
+    if (!hasVideo) throw std::runtime_error("Selecione dois arquivos de vídeo.");
+    return indices;
+}
+
+bool sameDisplayMatrix(const AVCodecParameters* first, const AVCodecParameters* second) {
+    const auto* a = av_packet_side_data_get(first->coded_side_data, first->nb_coded_side_data,
+                                           AV_PKT_DATA_DISPLAYMATRIX);
+    const auto* b = av_packet_side_data_get(second->coded_side_data, second->nb_coded_side_data,
+                                           AV_PKT_DATA_DISPLAYMATRIX);
+    if (!a || !b) return a == b;
+    return a->size == b->size && std::memcmp(a->data, b->data, a->size) == 0;
+}
+
+bool compatibleJoinStreams(const AVStream* first, const AVStream* second) {
+    const auto* a = first->codecpar;
+    const auto* b = second->codecpar;
+    if (a->codec_type != b->codec_type || a->codec_id != b->codec_id ||
+        a->extradata_size != b->extradata_size ||
+        (a->extradata_size && std::memcmp(a->extradata, b->extradata, a->extradata_size) != 0)) {
+        return false;
+    }
+    if (a->codec_type == AVMEDIA_TYPE_VIDEO) {
+        return a->width == b->width && a->height == b->height &&
+               av_cmp_q(first->sample_aspect_ratio, second->sample_aspect_ratio) == 0 &&
+               sameDisplayMatrix(a, b);
+    }
+    return a->sample_rate == b->sample_rate &&
+           av_channel_layout_compare(&a->ch_layout, &b->ch_layout) == 0;
+}
+
+// Shift all streams by the same amount and return the rendered end of this segment.
+int64_t appendVideoSegment(Session& source, AVFormatContext* output,
+                           const std::vector<unsigned>& indices, int64_t offset, bool second) {
+    std::vector<AVStream*> tracks(source.input->nb_streams, nullptr);
+    std::vector<bool> videoStarted(source.input->nb_streams, false);
+    for (unsigned i = 0; i < indices.size(); ++i) tracks[indices[i]] = output->streams[i];
+    auto origin = source.input->start_time;
+    int64_t end = offset;
+    bool wroteVideo = false;
+    int status;
+    while ((status = av_read_frame(source.input, source.packet)) >= 0) {
+        auto* packet = source.packet;
+        auto* out = tracks[packet->stream_index];
+        if (out) {
+            const auto* in = source.input->streams[packet->stream_index];
+            const auto timeBase = in->time_base;
+            if (packet->pts == AV_NOPTS_VALUE || packet->dts == AV_NOPTS_VALUE)
+                throw std::runtime_error("Um dos vídeos não tem marcações de tempo válidas.");
+            if (origin == AV_NOPTS_VALUE) origin = av_rescale_q(packet->pts, timeBase, AV_TIME_BASE_Q);
+            const auto originInStream = av_rescale_q(origin, AV_TIME_BASE_Q, timeBase);
+            const bool isVideo = in->codecpar->codec_type == AVMEDIA_TYPE_VIDEO;
+            // The second stream's encoder priming belongs before its presentation origin.
+            if (second && !isVideo && packet->pts < originInStream &&
+                packet->duration <= originInStream - packet->pts) {
+                av_packet_unref(packet);
+                continue;
+            }
+            if (isVideo && !videoStarted[packet->stream_index]) {
+                if (!(packet->flags & AV_PKT_FLAG_KEY))
+                    throw std::runtime_error("Um dos vídeos não começa com um quadro-chave.");
+                videoStarted[packet->stream_index] = true;
+                wroteVideo = true;
+            }
+            const auto packetEnd = av_rescale_q_rnd(packet->pts - originInStream + packet->duration,
+                timeBase, AV_TIME_BASE_Q, AV_ROUND_UP);
+            end = std::max(end, offset + packetEnd);
+            packet->pts -= originInStream;
+            packet->dts -= originInStream;
+            av_packet_rescale_ts(packet, timeBase, out->time_base);
+            const auto shift = av_rescale_q_rnd(offset, AV_TIME_BASE_Q, out->time_base, AV_ROUND_UP);
+            packet->pts += shift;
+            packet->dts += shift;
+            packet->stream_index = out->index;
+            packet->pos = -1;
+            check(av_interleaved_write_frame(output, packet), "write joined packet");
+        }
+        av_packet_unref(packet);
+    }
+    if (status != AVERROR_EOF) check(status, "read join packets");
+    if (!wroteVideo || end <= offset) throw std::runtime_error("Um dos vídeos está vazio.");
+    return end;
+}
+}
+
+void joinVideos(int firstFd, int secondFd, const std::string& outputPath) {
+    Session first, second;
+    first.open(firstFd);
+    second.open(secondFd);
+    const auto firstIndices = joinStreamIndices(first.input);
+    const auto secondIndices = joinStreamIndices(second.input);
+    auto incompatible = [] {
+        return std::runtime_error("Os vídeos precisam ter faixas, formatos e dimensões compatíveis.");
+    };
+    if (firstIndices.size() != secondIndices.size()) throw incompatible();
+    for (unsigned i = 0; i < firstIndices.size(); ++i) {
+        if (!compatibleJoinStreams(first.input->streams[firstIndices[i]],
+                                   second.input->streams[secondIndices[i]])) throw incompatible();
+    }
+
+    first.path = outputPath;
+    check(avformat_alloc_output_context2(&first.output, nullptr, "mov", outputPath.c_str()), "create MOV");
+    for (auto index : firstIndices) {
+        const auto* in = first.input->streams[index];
+        auto* out = avformat_new_stream(first.output, nullptr);
+        if (!out) throw std::bad_alloc();
+        check(avcodec_parameters_copy(out->codecpar, in->codecpar), "copy join stream parameters");
+        out->codecpar->codec_tag = 0;
+        out->time_base = in->time_base;
+        out->sample_aspect_ratio = in->sample_aspect_ratio;
+        out->disposition = in->disposition;
+        check(av_dict_copy(&out->metadata, in->metadata, 0), "copy join stream metadata");
+    }
+
+    check(avio_open(&first.output->pb, outputPath.c_str(), AVIO_FLAG_WRITE), "open joined MOV");
+    check(avformat_write_header(first.output, nullptr), "write join header");
+    const auto end = appendVideoSegment(first, first.output, firstIndices, 0, false);
+    appendVideoSegment(second, first.output, secondIndices, end, true);
+    check(av_write_trailer(first.output), "write join trailer");
+    check(avio_closep(&first.output->pb), "close joined MOV");
+    first.complete = true;
 }

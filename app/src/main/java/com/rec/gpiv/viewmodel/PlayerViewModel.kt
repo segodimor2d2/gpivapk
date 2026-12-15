@@ -413,7 +413,7 @@ class PlayerViewModel(
 
     private val lisTags = mutableListOf<String>()
 
-    private enum class FeedbackOperation { SCREENSHOT_MPV, SCREENSHOT, CUT, COPY_CUT, ROTATION, MAKE_FOLDERS, MOVE_TAGS, THUMBNAILS }
+    private enum class FeedbackOperation { SCREENSHOT_MPV, SCREENSHOT, CUT, COPY_CUT, ROTATION, JOIN, MAKE_FOLDERS, MOVE_TAGS, THUMBNAILS }
     private val feedbackTimers = mutableMapOf<FeedbackOperation, Job>()
 
     private fun setOperationStatus(operation: FeedbackOperation, status: OperationStatus) {
@@ -436,6 +436,7 @@ class PlayerViewModel(
                 FeedbackOperation.CUT -> it.copy(cutStatus = status)
                 FeedbackOperation.COPY_CUT -> it.copy(copyCutStatus = status)
                 FeedbackOperation.ROTATION -> it.copy(rotationExportStatus = status)
+                FeedbackOperation.JOIN -> it.copy(joinStatus = status)
                 FeedbackOperation.MAKE_FOLDERS -> it.copy(makeFoldersStatus = status)
                 FeedbackOperation.MOVE_TAGS -> it.copy(moveTagsStatus = status)
                 FeedbackOperation.THUMBNAILS -> it.copy(thumbnailStatus = status)
@@ -1480,6 +1481,41 @@ class PlayerViewModel(
                     state
                 }
             }
+        }
+    }
+
+    internal data class JoinSource(val uri: Uri, val folder: Uri, val name: String)
+
+    internal fun joinSource(): JoinSource? {
+        val state = _uiState.value
+        if (state.joinStatus == OperationStatus.RUNNING || state.loading || state.duration <= 0 ||
+            !mpvNative.hasCurrentVideoTrack()
+        ) return null
+        val uri = selectedUri ?: return null
+        val name = state.filename ?: return null
+        val folder = fileList.getTagFolderUri() ?: currentLocalFolder()?.let(Uri::fromFile)
+        return JoinSource(uri, folder ?: return null, name)
+    }
+
+    internal fun joinVideos(source: JoinSource, second: Uri, onResult: (String) -> Unit) {
+        if (_uiState.value.joinStatus == OperationStatus.RUNNING) return
+        setOperationStatus(FeedbackOperation.JOIN, OperationStatus.RUNNING)
+        viewModelScope.launch {
+            val result = try {
+                mediaExport.exportJoinedVideos(source.uri, second, source.folder, source.name, mpvNative::joinVideos)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("PlayerViewModel", "Erro ao juntar vídeos", e)
+                "Não foi possível salvar o vídeo unido."
+            }
+            if (result == null) {
+                if (fileList.getTagFolderUri() == source.folder) refreshFiles()
+                setOperationStatus(FeedbackOperation.JOIN, OperationStatus.SUCCESS)
+            } else {
+                setOperationStatus(FeedbackOperation.JOIN, OperationStatus.ERROR)
+            }
+            onResult(result ?: "Vídeos unidos na pasta do primeiro vídeo.")
         }
     }
 

@@ -15,7 +15,9 @@ import com.rec.gpiv.player.VideoPlayer
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -551,6 +553,29 @@ class MediaExportManager(
         } catch (e: Exception) {
             android.util.Log.e("MediaExportManager", "Erro ao copiar vídeo cortado", e)
             false
+        }
+    }
+
+    suspend fun exportJoinedVideos(
+        first: Uri,
+        second: Uri,
+        folder: Uri,
+        originalName: String,
+        join: (Int, Int, String) -> String?
+    ): String? = withContext(Dispatchers.IO) {
+        val temporary = File.createTempFile("join-", ".mov", cacheDir)
+        try {
+            val error = requireNotNull(contentResolver.openFileDescriptor(first, "r")).use { firstFile ->
+                requireNotNull(contentResolver.openFileDescriptor(second, "r")).use { secondFile ->
+                    join(firstFile.fd, secondFile.fd, temporary.path)
+                }
+            }
+            if (error != null) return@withContext error
+            currentCoroutineContext().ensureActive()
+            copyNumberedExport(temporary, folder, originalName, ".mov")
+            null
+        } finally {
+            temporary.delete()
         }
     }
 

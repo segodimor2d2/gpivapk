@@ -765,6 +765,12 @@ class MpvNative {
         uri: String
     )
 
+    fun hasCurrentVideoTrack(): Boolean = nativeHandle != 0L && nativeHasCurrentVideoTrack(nativeHandle)
+
+    private external fun nativeHasCurrentVideoTrack(handle: Long): Boolean
+
+    external fun joinVideos(firstFd: Int, secondFd: Int, outputPath: String): String?
+
     external fun copyRotatedVideo(fd: Int, outputPath: String, degrees: Int): Boolean
 
     private external fun nativeTestCopyCutFrames(

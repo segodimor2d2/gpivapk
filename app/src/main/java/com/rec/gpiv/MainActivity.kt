@@ -144,6 +144,34 @@ class MainActivity : ComponentActivity() {
     }
 
     private var moveSource: Uri? = null
+    private var documentJoinSource: PlayerViewModel.JoinSource? = null
+
+    private val joinDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val source = documentJoinSource
+        documentJoinSource = null
+        if (source != null && uri != null) joinVideos(source, uri)
+    }
+
+    private fun chooseJoinVideo() {
+        val source = viewModel.joinSource() ?: run {
+            showNotice("Abra um vídeo em uma pasta gravável para juntar arquivos.")
+            return
+        }
+        if (hasStorageAccess()) {
+            showStorageBrowser(viewModel.currentLocalFolder() ?: browserDirectory) { file ->
+                joinVideos(source, Uri.fromFile(file))
+            }
+        } else {
+            documentJoinSource = source
+            joinDocumentLauncher.launch(arrayOf("video/*"))
+        }
+    }
+
+    private fun joinVideos(source: PlayerViewModel.JoinSource, second: Uri) {
+        viewModel.joinVideos(source, second, ::showNotice)
+    }
 
     private var browserDirectory: File = Environment.getExternalStorageDirectory()
 
@@ -211,7 +239,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun showStorageBrowser(directory: File) {
+    private fun showStorageBrowser(directory: File, selectFile: ((File) -> Unit)? = null) {
         lifecycleScope.launch {
             val entries = withContext(Dispatchers.IO) {
                 directory.listFiles()?.toList()
@@ -230,9 +258,10 @@ class MainActivity : ComponentActivity() {
             browserDialog = showTerminalFileBrowser(
                 context = this@MainActivity,
                 directory = directory,
-                entries = roots + if (moveSource != null) entries.filter { it.isDirectory } else entries,
+                entries = roots + if (moveSource != null && selectFile == null) entries.filter { it.isDirectory } else entries,
                 onOpen = { item ->
-                    if (item.isDirectory) showStorageBrowser(item)
+                    if (item.isDirectory) showStorageBrowser(item, selectFile)
+                    else if (selectFile != null) selectFile(item)
                     else viewModel.onLocalFolderSelected(directory, item)
                 },
                 onSelectFolder = { viewModel.onLocalFolderSelected(directory) },
@@ -243,7 +272,7 @@ class MainActivity : ComponentActivity() {
                 onSelectFolderWithThreeFilesPerSubfolder = {
                     viewModel.onLocalFolderSelected(directory, includeSubfolders = true, maxFilesPerSubfolder = 3)
                 },
-                onPickFile = moveSource?.let { source ->
+                onPickFile = moveSource?.takeIf { selectFile == null }?.let { source ->
                     {
                         moveSource = null
                         lifecycleScope.launch {
@@ -253,7 +282,8 @@ class MainActivity : ComponentActivity() {
                         Unit
                     }
                 },
-                existingDialog = browserDialog?.takeIf { it.isShowing }
+                existingDialog = browserDialog?.takeIf { it.isShowing },
+                fileSelectionOnly = selectFile != null
             )
         }
     }
@@ -287,6 +317,7 @@ class MainActivity : ComponentActivity() {
                         onCopyFolderPath = { copyPath("Caminho da pasta", viewModel.currentFolderPath()) },
                         onToggleFileHidden = viewModel::toggleCurrentFileHidden,
                         onMoveFile = { openStorageBrowser(forMove = true) },
+                        onJoinVideo = ::chooseJoinVideo,
                         onOpenThumbnails = viewModel::openThumbnailGallery,
                         onCloseThumbnails = viewModel::closeThumbnailGallery,
                         onCompareThumbnails = viewModel::compareThumbnails,

@@ -43,6 +43,7 @@ fun PlayerControlsOverlay(
     onCopyFolderPath: () -> Unit,
     onToggleFileHidden: () -> Unit,
     onMoveFile: () -> Unit,
+    onJoinVideo: () -> Unit,
     onOpenThumbnails: () -> Unit,
     onPreviousFile: () -> Unit,
     onPreviousFolder: () -> Unit,
@@ -604,6 +605,14 @@ fun PlayerControlsOverlay(
                             text = "<",
                             backgroundColor = if (uiState.filename?.startsWith(".") == true) Color(0x9900994C) else Color.Transparent,
                             modifier = Modifier.clickable(onClick = onToggleFileHidden)
+                        )
+
+
+                        FeedbackButton(
+                            text = "jn",
+                            status = uiState.joinStatus,
+                            enabled = uiState.filename != null && uiState.duration > 0 && !uiState.loading,
+                            onClick = onJoinVideo
                         )
 
                         StatusText(

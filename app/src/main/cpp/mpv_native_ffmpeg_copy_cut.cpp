@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <android/log.h>
 #include "keyframe_copy_cut.h"
+#include "mpv_context.h"
 #include <exception>
 
 extern "C"
@@ -45,4 +46,36 @@ Java_com_rec_gpiv_player_MpvNative_copyRotatedVideo(
     }
     env->ReleaseStringUTFChars(outputPath, path);
     return result;
+}
+
+extern "C"
+JNIEXPORT jstring JNICALL
+Java_com_rec_gpiv_player_MpvNative_joinVideos(
+    JNIEnv* env, jobject, jint firstFd, jint secondFd, jstring outputPath
+) {
+    const char* path = env->GetStringUTFChars(outputPath, nullptr);
+    if (!path) return nullptr;
+    jstring errorMessage = nullptr;
+    try {
+        joinVideos(firstFd, secondFd, path);
+    } catch (const std::exception& error) {
+        __android_log_print(ANDROID_LOG_ERROR, "GPIV_NATIVE", "FFmpeg JOIN: %s", error.what());
+        errorMessage = env->NewStringUTF(error.what());
+    }
+    env->ReleaseStringUTFChars(outputPath, path);
+    return errorMessage;
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_rec_gpiv_player_MpvNative_nativeHasCurrentVideoTrack(
+    JNIEnv*, jobject, jlong handle
+) {
+    const auto* context = reinterpret_cast<MpvContext*>(handle);
+    if (!context || !context->mpv) return JNI_FALSE;
+    int image = 0;
+    const int status = mpv_get_property(
+        context->mpv, "current-tracks/video/image", MPV_FORMAT_FLAG, &image
+    );
+    return status >= 0 && !image ? JNI_TRUE : JNI_FALSE;
 }

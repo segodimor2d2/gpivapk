@@ -39,7 +39,8 @@ fun showTerminalFileBrowser(
     onSelectFolderWithThreeFilesPerSubfolder: () -> Unit,
     onSelectDocumentTree: () -> Unit,
     onPickFile: (() -> Unit)? = null,
-    existingDialog: TerminalFileBrowserDialog? = null
+    existingDialog: TerminalFileBrowserDialog? = null,
+    fileSelectionOnly: Boolean = false
 ): TerminalFileBrowserDialog {
     val density = context.resources.displayMetrics.density
     fun dp(value: Int) = (value * density).toInt()
@@ -48,7 +49,7 @@ fun showTerminalFileBrowser(
     val labels = (if (parent != null) listOf("../") else emptyList()) +
         entries.map { it.name + if (it.isDirectory) "/" else "" }
     val dialog = existingDialog ?: TerminalFileBrowserDialog(context)
-    dialog.navigateBack = { parent?.let(onOpen) }
+    dialog.navigateBack = { if (parent != null) onOpen(parent) else if (fileSelectionOnly) dialog.dismiss() }
     val title = TextView(dialog.context).apply {
         text = directory.absolutePath
         typeface = Typeface.MONOSPACE
@@ -159,11 +160,13 @@ fun showTerminalFileBrowser(
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
-    action("TGS", row = folderActions, onClick = onSelectDocumentTree)
-    action("O+", row = folderActions, onClick = onSelectFolderWithSubfolders)
-    action("O3", row = folderActions, onClick = onSelectFolderWithThreeFilesPerSubfolder)
-    onPickFile?.let { action("VV", row = folderActions, onClick = it) }
-    action("OO", row = folderActions, onClick = onSelectFolder)
+    if (!fileSelectionOnly) {
+        action("TGS", row = folderActions, onClick = onSelectDocumentTree)
+        action("O+", row = folderActions, onClick = onSelectFolderWithSubfolders)
+        action("O3", row = folderActions, onClick = onSelectFolderWithThreeFilesPerSubfolder)
+        onPickFile?.let { action("VV", row = folderActions, onClick = it) }
+        action("OO", row = folderActions, onClick = onSelectFolder)
+    }
     parent?.let { pastaPai -> action("../", row = folderActions, dismiss = false) { onOpen(pastaPai) } }
     action("X", row = folderActions) {}
 
