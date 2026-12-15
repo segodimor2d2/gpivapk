@@ -652,6 +652,12 @@ class PlayerViewModel(
         }
     }
 
+    fun currentFilePath(): String? {
+        val folder = currentFolderPath() ?: return null
+        val filename = _uiState.value.filename ?: return null
+        return folder + filename
+    }
+
     fun currentFolderPath(): String? = selectedUri?.let { uri ->
         displayFilePath(uri).trimEnd('/') + "/"
     }

@@ -8,7 +8,7 @@ const val SEEK_FRAMES_PLUS = 20
 
 const val FILE_JUMP = 10
 
-const val MAX_VOLUME = 300.0
+const val MAX_VOLUME = 500.0
 const val VOLUME_STEP = 5.0
 
 const val BRIGHTNESS_STEP = 10.0

@@ -51,10 +51,10 @@ class MainActivity : ComponentActivity() {
         current.show(message)
     }
 
-    private fun copyCurrentFilePath() {
-        val path = viewModel.currentFolderPath() ?: return
+    private fun copyPath(label: String, path: String?) {
+        if (path == null) return
         getSystemService(ClipboardManager::class.java)
-            .setPrimaryClip(ClipData.newPlainText("Caminho da pasta", path))
+            .setPrimaryClip(ClipData.newPlainText(label, path))
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             showNotice("Caminho copiado.")
         }
@@ -273,7 +273,8 @@ class MainActivity : ComponentActivity() {
                         onOpenFolder = ::openCurrentFolderInRecExplorer,
                         onRefreshFiles = viewModel::refreshFiles,
                         onShareFile = ::shareCurrentFile,
-                        onCopyFilePath = ::copyCurrentFilePath,
+                        onCopyFilePath = { copyPath("Caminho do arquivo", viewModel.currentFilePath()) },
+                        onCopyFolderPath = { copyPath("Caminho da pasta", viewModel.currentFolderPath()) },
                         onToggleFileHidden = viewModel::toggleCurrentFileHidden,
                         onMoveFile = { openStorageBrowser(forMove = true) },
                         onOpenThumbnails = viewModel::openThumbnailGallery,

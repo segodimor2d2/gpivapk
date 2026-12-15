@@ -40,6 +40,7 @@ fun PlayerControlsOverlay(
     onRefreshFiles: () -> Unit,
     onShareFile: () -> Unit,
     onCopyFilePath: () -> Unit,
+    onCopyFolderPath: () -> Unit,
     onToggleFileHidden: () -> Unit,
     onMoveFile: () -> Unit,
     onOpenThumbnails: () -> Unit,
@@ -607,10 +608,18 @@ fun PlayerControlsOverlay(
                         )
 
                         StatusText(
-                            text = "cc",
+                            text = "cf",
                             modifier = Modifier.clickable(
                                 enabled = uiState.filename != null,
                                 onClick = onCopyFilePath
+                            )
+                        )
+
+                        StatusText(
+                            text = "cc",
+                            modifier = Modifier.clickable(
+                                enabled = uiState.filename != null,
+                                onClick = onCopyFolderPath
                             )
                         )
 
