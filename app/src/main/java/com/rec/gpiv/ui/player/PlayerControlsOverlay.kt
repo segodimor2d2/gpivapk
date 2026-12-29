@@ -57,6 +57,7 @@ fun PlayerControlsOverlay(
     onFrameForward: (Int) -> Unit,
     onSetMarkerA: () -> Unit,
     onSetMarkerB: () -> Unit,
+    onCompress: () -> Unit,
     onTestCut: () -> Unit,
     onTestCopyCut: () -> Unit,
     onSeekBackward: () -> Unit,
@@ -808,6 +809,37 @@ fun PlayerControlsOverlay(
                         verticalArrangement =
                             Arrangement.spacedBy(10.dp)
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement =
+                                Arrangement.spacedBy( 10.dp,
+                                    Alignment.CenterHorizontally
+                                )
+                        ) {
+
+                            StatusText(
+                                text = "v ${uiState.volume} v",
+                                modifier = Modifier.clickable { onMute() }
+                            )
+
+                            StatusText(
+                                text = "-",
+                                modifier = Modifier.clickable { onVolumeDown() }
+                            )
+
+                            StatusText(
+                                text = "+",
+                                modifier = Modifier.clickable { onVolumeUp() }
+                            )
+
+                            FeedbackButton(
+                                text = if (uiState.crfStatus == OperationStatus.RUNNING) "${uiState.crfProgress}%" else "CRF",
+                                status = uiState.crfStatus,
+                                enabled = uiState.filename != null && uiState.duration > 0,
+                                onClick = onCompress
+                            )
+
+                        }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -849,8 +881,8 @@ fun PlayerControlsOverlay(
                                 status = uiState.cutStatus,
                                 enabled = uiState.copyCutStatus != OperationStatus.RUNNING,
                                 onClick = onTestCut
-
                             )
+
 
 
                             StatusText(

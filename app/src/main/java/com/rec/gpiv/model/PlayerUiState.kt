@@ -12,6 +12,8 @@ data class PlayerUiState(
     val screenshotStatus: OperationStatus = OperationStatus.IDLE,
     val makeFoldersStatus: OperationStatus = OperationStatus.IDLE,
     val moveTagsStatus: OperationStatus = OperationStatus.IDLE,
+    val crfStatus: OperationStatus = OperationStatus.IDLE,
+    val crfProgress: Int = 0,
     val cutStatus: OperationStatus = OperationStatus.IDLE,
     val copyCutStatus: OperationStatus = OperationStatus.IDLE,
     val thumbnailStatus: OperationStatus = OperationStatus.IDLE,

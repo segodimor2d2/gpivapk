@@ -413,7 +413,7 @@ class PlayerViewModel(
 
     private val lisTags = mutableListOf<String>()
 
-    private enum class FeedbackOperation { SCREENSHOT_MPV, SCREENSHOT, CUT, COPY_CUT, ROTATION, JOIN, MAKE_FOLDERS, MOVE_TAGS, THUMBNAILS }
+    private enum class FeedbackOperation { SCREENSHOT_MPV, SCREENSHOT, CUT, COPY_CUT, CRF, ROTATION, JOIN, MAKE_FOLDERS, MOVE_TAGS, THUMBNAILS }
     private val feedbackTimers = mutableMapOf<FeedbackOperation, Job>()
 
     private fun setOperationStatus(operation: FeedbackOperation, status: OperationStatus) {
@@ -433,6 +433,7 @@ class PlayerViewModel(
             when (operation) {
                 FeedbackOperation.SCREENSHOT_MPV -> it.copy(screenshotMpvStatus = status)
                 FeedbackOperation.SCREENSHOT -> it.copy(screenshotStatus = status)
+                FeedbackOperation.CRF -> it.copy(crfStatus = status)
                 FeedbackOperation.CUT -> it.copy(cutStatus = status)
                 FeedbackOperation.COPY_CUT -> it.copy(copyCutStatus = status)
                 FeedbackOperation.ROTATION -> it.copy(rotationExportStatus = status)
@@ -1516,6 +1517,36 @@ class PlayerViewModel(
                 setOperationStatus(FeedbackOperation.JOIN, OperationStatus.ERROR)
             }
             onResult(result ?: "Vídeos unidos na pasta do primeiro vídeo.")
+        }
+    }
+
+    fun compressCurrentVideo() {
+        val state = _uiState.value
+        if (state.crfStatus == OperationStatus.RUNNING || state.duration <= 0) return
+        val source = selectedUri ?: return
+        val name = state.filename ?: return
+        val app = getApplication<Application>()
+        val folder = if (source.scheme == "file") {
+            source.path?.let { File(it).parentFile }?.let(Uri::fromFile)
+        } else fileList.getCurrentTreeUri()
+        _uiState.update { it.copy(crfProgress = 0) }
+        setOperationStatus(FeedbackOperation.CRF, OperationStatus.RUNNING)
+        viewModelScope.launch {
+            val message = try {
+                requireNotNull(folder) { "Abra a pasta do vídeo para salvar a cópia." }
+                val result = mediaExport.exportCrf(source, folder, name, app.applicationInfo.nativeLibraryDir) { percent ->
+                    _uiState.update { it.copy(crfProgress = percent) }
+                }
+                setOperationStatus(FeedbackOperation.CRF, OperationStatus.SUCCESS)
+                "CRF 23 concluído — $result"
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("PlayerViewModel", "Erro na compressão CRF", e)
+                setOperationStatus(FeedbackOperation.CRF, OperationStatus.ERROR)
+                e.message ?: "Falha ao comprimir vídeo."
+            }
+            android.widget.Toast.makeText(app, message, android.widget.Toast.LENGTH_LONG).show()
         }
     }
 

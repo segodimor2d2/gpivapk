@@ -342,6 +342,7 @@ class MainActivity : ComponentActivity() {
                         onTestMoveTags = viewModel::testMoveTags,
                         onDeleteFile = viewModel::deleteFile,
                         onTagsEnabledChange = viewModel::setTagsEnabled,
+                        onCompress = viewModel::compressCurrentVideo,
                         onTestCut = viewModel::testCurrentCut,
                         onTestCopyCut = viewModel::testCurrentCopyCut,
                         onDisableABLoop = viewModel::disableABLoop,

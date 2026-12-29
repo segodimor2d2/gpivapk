@@ -741,3 +741,20 @@ gpivapk
 ```
 
 Assim os artefatos nativos são gerados localmente na nova máquina.
+
+### Exportação CRF no Android ARM64
+
+O botão CRF comprime o vídeo inteiro com libx264, CRF 23 e preset slow.
+A exportação usa o cache interno para uma cópia da entrada e outra da saída.
+O app preserva o original e identifica as exportações pelo sufixo e pelo
+comentário GPIV_CRF23. HDR sinalizado como PQ, HLG ou Dolby Vision é recusado.
+A exportação inclui o primeiro vídeo e as faixas de áudio, sem legendas.
+
+Os executáveis libcrfffmpeg.so e libcrfffprobe.so são independentes das
+bibliotecas de reprodução do mpv. O Android precisa extraí-los na instalação.
+Para recompilar em Linux x86_64, configure GPIV_FFMPEG_ROOT em local.properties
+e execute `bash scripts/build-crf.sh` na raiz com o NDK 28.2.13676358.
+A versão usada do FFmpeg é c9e36046a338638279782cba4fba3299bf65f46b
+(https://git.ffmpeg.org/ffmpeg.git). O script baixa e verifica o arquivo
+do x264 do Debian. Os executáveis usam GPL v2 ou posterior. Ao redistribuir,
+inclua a licença e disponibilize o código-fonte correspondente e o script.

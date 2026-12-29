@@ -15,6 +15,7 @@ if (localPropertiesFile.exists()) {
 }
 
 android {
+    packaging.jniLibs.useLegacyPackaging = true
     namespace = "com.rec.gpiv"
     ndkVersion = "28.2.13676358"
 
@@ -26,6 +27,7 @@ android {
 
     defaultConfig {
         applicationId = "com.rec.gpiv"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
