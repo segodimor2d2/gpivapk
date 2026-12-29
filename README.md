@@ -744,10 +744,12 @@ Assim os artefatos nativos são gerados localmente na nova máquina.
 
 ### Exportação CRF no Android ARM64
 
-O botão CRF comprime o vídeo inteiro com libx264, CRF 23 e preset slow.
+O botão CRF comprime o vídeo inteiro com libx264, CRF ajustável e preset slow.
+Os botões -com e +com ajustam o CRF de 16 a 51 em passos de 1. O valor inicial é 23.
+O app salva a seleção para a próxima sessão. Quanto maior o CRF, maior a compressão.
 A exportação usa o cache interno para uma cópia da entrada e outra da saída.
 O app preserva o original e identifica as exportações pelo sufixo e pelo
-comentário GPIV_CRF23. HDR sinalizado como PQ, HLG ou Dolby Vision é recusado.
+comentário GPIV_CRF seguido do valor selecionado. HDR sinalizado como PQ, HLG ou Dolby Vision é recusado.
 A exportação inclui o primeiro vídeo e as faixas de áudio, sem legendas.
 
 Os executáveis libcrfffmpeg.so e libcrfffprobe.so são independentes das

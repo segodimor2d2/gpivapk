@@ -3,6 +3,9 @@ package com.rec.gpiv.model
 import com.rec.gpiv.player.SEEK_GESTURE_SENSITIVITY
 import com.rec.gpiv.player.SEEK_SECONDS
 
+const val DEFAULT_CRF = 23
+val CRF_RANGE = 16..51
+
 enum class OperationStatus { IDLE, RUNNING, SUCCESS, ERROR }
 
 data class ThumbnailEntry(val uri: android.net.Uri, val name: String, val thumbnailPath: String? = null, val processed: Boolean = false, val mediaType: String? = null, val modifiedTime: Long = 0)
@@ -12,6 +15,7 @@ data class PlayerUiState(
     val screenshotStatus: OperationStatus = OperationStatus.IDLE,
     val makeFoldersStatus: OperationStatus = OperationStatus.IDLE,
     val moveTagsStatus: OperationStatus = OperationStatus.IDLE,
+    val compres: Int = DEFAULT_CRF,
     val crfStatus: OperationStatus = OperationStatus.IDLE,
     val crfProgress: Int = 0,
     val cutStatus: OperationStatus = OperationStatus.IDLE,
@@ -62,3 +66,8 @@ data class FrameMarker(
     val frame: Long,
     val position: Double
 )
+
+internal fun PlayerUiState.adjustedCrf(step: Int): PlayerUiState {
+    if (crfStatus == OperationStatus.RUNNING) return this
+    return copy(compres = (compres + step).coerceIn(CRF_RANGE))
+}

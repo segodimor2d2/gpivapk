@@ -6,9 +6,12 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.rec.gpiv.model.DEFAULT_CRF
+import com.rec.gpiv.model.adjustedCrf
 import com.rec.gpiv.model.ThumbnailEntry
 import com.rec.gpiv.data.ThumbnailRepository
 import kotlinx.coroutines.ensureActive
+import com.rec.gpiv.model.CRF_RANGE
 import com.rec.gpiv.model.PlayerUiState
 import com.rec.gpiv.model.OperationStatus
 import com.rec.gpiv.data.FolderRepository
@@ -42,6 +45,7 @@ import kotlin.math.max
 import kotlin.math.roundToLong
 
 private const val KEY_SEEK_GESTURE_SENSITIVITY = "seek_gesture_sensitivity"
+private const val KEY_CRF = "crf"
 private const val KEY_SEEK_SECONDS = "seek_seconds"
 
 class PlayerViewModel(
@@ -207,6 +211,7 @@ class PlayerViewModel(
 
     private val _uiState = MutableStateFlow(
         PlayerUiState(
+            compres = seekPreferences.getInt(KEY_CRF, DEFAULT_CRF).coerceIn(CRF_RANGE),
             seekpp = seekPreferences.getInt(KEY_SEEK_GESTURE_SENSITIVITY, SEEK_GESTURE_SENSITIVITY),
             seekvv = seekPreferences.getInt(KEY_SEEK_SECONDS, SEEK_SECONDS)
         )
@@ -1520,6 +1525,11 @@ class PlayerViewModel(
         }
     }
 
+    fun adjustCrf(step: Int) {
+        val state = _uiState.updateAndGet { it.adjustedCrf(step) }
+        seekPreferences.edit().putInt(KEY_CRF, state.compres).apply()
+    }
+
     fun compressCurrentVideo() {
         val state = _uiState.value
         if (state.crfStatus == OperationStatus.RUNNING || state.duration <= 0) return
@@ -1534,11 +1544,11 @@ class PlayerViewModel(
         viewModelScope.launch {
             val message = try {
                 requireNotNull(folder) { "Abra a pasta do vídeo para salvar a cópia." }
-                val result = mediaExport.exportCrf(source, folder, name, app.applicationInfo.nativeLibraryDir) { percent ->
+                val result = mediaExport.exportCrf(source, folder, name, state.compres, app.applicationInfo.nativeLibraryDir) { percent ->
                     _uiState.update { it.copy(crfProgress = percent) }
                 }
                 setOperationStatus(FeedbackOperation.CRF, OperationStatus.SUCCESS)
-                "CRF 23 concluído — $result"
+                "CRF ${state.compres} concluído — $result"
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

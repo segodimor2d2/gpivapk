@@ -21,7 +21,10 @@ class CrfTest {
             instrumentation.context.assets.open("crf.mkv").use { src ->
                 input.outputStream().use { src.copyTo(it) }
             }
-            encoder.encode(input, output) {}
+            encoder.encode(input, output, 51) {}
+            val compressedSize = output.length()
+            encoder.encode(input, output, 16) {}
+            assertTrue(output.length() > compressedSize)
             extractor.setDataSource(output.path)
             val video = extractor.getTrackFormat(0)
             assertEquals("video/avc", video.getString(MediaFormat.KEY_MIME))
@@ -31,7 +34,7 @@ class CrfTest {
             val audio = extractor.getTrackFormat(1)
             assertEquals("audio/mp4a-latm", audio.getString(MediaFormat.KEY_MIME))
             assertEquals(2, audio.getInteger(MediaFormat.KEY_CHANNEL_COUNT))
-            val error = runCatching { encoder.encode(output, input) {} }.exceptionOrNull()
+            val error = runCatching { encoder.encode(output, input, 23) {} }.exceptionOrNull()
             assertTrue(error?.message.orEmpty().contains("já comprimido"))
         } finally {
             extractor.release()

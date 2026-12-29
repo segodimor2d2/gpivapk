@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rec.gpiv.model.CRF_RANGE
 import com.rec.gpiv.model.PlayerUiState
 import com.rec.gpiv.player.SEEK_FRAMES
 import com.rec.gpiv.player.SEEK_FRAMES_PLUS
@@ -57,6 +58,7 @@ fun PlayerControlsOverlay(
     onFrameForward: (Int) -> Unit,
     onSetMarkerA: () -> Unit,
     onSetMarkerB: () -> Unit,
+    onAdjustCrf: (Int) -> Unit,
     onCompress: () -> Unit,
     onTestCut: () -> Unit,
     onTestCopyCut: () -> Unit,
@@ -817,20 +819,23 @@ fun PlayerControlsOverlay(
                                 )
                         ) {
 
-                            StatusText(
-                                text = "v ${uiState.volume} v",
-                                modifier = Modifier.clickable { onMute() }
-                            )
+                            val adjustable = uiState.crfStatus != OperationStatus.RUNNING
 
                             StatusText(
                                 text = "-",
-                                modifier = Modifier.clickable { onVolumeDown() }
+                                modifier = Modifier.clickable(adjustable && uiState.compres > CRF_RANGE.first) {
+                                    onAdjustCrf(-1)
+                                }
                             )
 
                             StatusText(
                                 text = "+",
-                                modifier = Modifier.clickable { onVolumeUp() }
+                                modifier = Modifier.clickable(adjustable && uiState.compres < CRF_RANGE.last) {
+                                    onAdjustCrf(1)
+                                }
                             )
+
+                            StatusText(text = uiState.compres.toString())
 
                             FeedbackButton(
                                 text = if (uiState.crfStatus == OperationStatus.RUNNING) "${uiState.crfProgress}%" else "CRF",

@@ -1,5 +1,6 @@
 package com.rec.gpiv.viewmodel
 
+import com.rec.gpiv.model.CRF_RANGE
 import java.io.File
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -38,13 +39,14 @@ internal class CrfEncoder(private val nativeDir: String) {
         }
     }
 
-    suspend fun encode(input: File, output: File, progress: (Int) -> Unit) {
+    suspend fun encode(input: File, output: File, crf: Int, progress: (Int) -> Unit) {
+        require(crf in CRF_RANGE)
         val info = probe(input)
         val format = info.getJSONObject("format")
         val duration = format.optDouble("duration", 0.0)
         val video = streams(info, "video").firstOrNull()
         require(video != null && duration > 0) { "Abra um vídeo com duração conhecida." }
-        require(format.optJSONObject("tags")?.optString("comment") != "GPIV_CRF23") {
+        require(format.optJSONObject("tags")?.optString("comment")?.startsWith("GPIV_CRF") != true) {
             "Vídeo já comprimido. Abra o original."
         }
         val sideData = video.optJSONArray("side_data_list")?.toString().orEmpty()
@@ -55,8 +57,8 @@ internal class CrfEncoder(private val nativeDir: String) {
         }
         val args = mutableListOf("-nostdin", "-y", "-v", "error", "-progress", "pipe:1",
             "-noautorotate", "-i", input.path, "-map", "0:${video.getInt("index")}", "-map", "0:a?",
-            "-c:v", "libx264", "-crf", "23", "-preset", "slow", "-fps_mode", "passthrough",
-            "-enc_time_base:v", "demux", "-metadata", "comment=GPIV_CRF23")
+            "-c:v", "libx264", "-crf", crf.toString(), "-preset", "slow", "-fps_mode", "passthrough",
+            "-enc_time_base:v", "demux", "-metadata", "comment=GPIV_CRF$crf")
         val audio = streams(info, "audio")
         audio.forEachIndexed { index, stream ->
             if (stream.optString("codec_name") in setOf("aac", "mp3", "ac3", "eac3", "alac", "opus", "flac")) {

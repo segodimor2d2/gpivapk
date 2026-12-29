@@ -580,9 +580,9 @@ class MediaExportManager(
     }
 
     suspend fun exportCrf(
-        source: Uri, folder: Uri, name: String, nativeDir: String, progress: (Int) -> Unit
+        source: Uri, folder: Uri, name: String, crf: Int, nativeDir: String, progress: (Int) -> Unit
     ): String = withContext(Dispatchers.IO) {
-        require(!name.contains("_CRF23", ignoreCase = true)) { "Selecione o vídeo original." }
+        require(!Regex("_CRF[0-9]+", RegexOption.IGNORE_CASE).containsMatchIn(name)) { "Selecione o vídeo original." }
         // SAF providers may return non-seekable descriptors. Keep the child process on local files.
         val temp = File(cacheDir, "crf-${java.util.UUID.randomUUID()}").also { check(it.mkdir()) }
         try {
@@ -591,12 +591,12 @@ class MediaExportManager(
             requireNotNull(contentResolver.openInputStream(source)).use { stream ->
                 input.outputStream().use { stream.copyTo(it) }
             }
-            CrfEncoder(nativeDir).encode(input, output, progress)
+            CrfEncoder(nativeDir).encode(input, output, crf, progress)
             currentCoroutineContext().ensureActive()
             val before = input.length()
             val after = output.length()
             input.delete()
-            val target = name.substringBeforeLast('.').replace('/', '_') + "_CRF23.mp4"
+            val target = name.substringBeforeLast('.').replace('/', '_') + "_CRF$crf.mp4"
             copyNumberedExport(output, folder, target, ".mp4", preferExactName = true)
             val change = (after - before) * 100.0 / before
             "%.2f → %.2f MiB (%+.1f%%)".format(before / 1048576.0, after / 1048576.0, change)
