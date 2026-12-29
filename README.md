@@ -747,6 +747,10 @@ Assim os artefatos nativos são gerados localmente na nova máquina.
 O botão CRF comprime o vídeo inteiro com libx264, CRF ajustável e preset slow.
 Os botões -com e +com ajustam o CRF de 16 a 51 em passos de 1. O valor inicial é 23.
 O app salva a seleção para a próxima sessão. Quanto maior o CRF, maior a compressão.
+A compressão roda em um serviço em primeiro plano e continua ao trocar de vídeo ou bloquear a tela.
+Para cancelar, toque na porcentagem do player ou em Cancelar na notificação.
+No Android 13 ou posterior, permita notificações para acompanhar o progresso fora do app.
+O app processa um vídeo por vez e não retoma uma exportação após encerramento forçado.
 A exportação usa o cache interno para uma cópia da entrada e outra da saída.
 O app preserva o original e identifica as exportações pelo sufixo e pelo
 comentário GPIV_CRF seguido do valor selecionado. HDR sinalizado como PQ, HLG ou Dolby Vision é recusado.

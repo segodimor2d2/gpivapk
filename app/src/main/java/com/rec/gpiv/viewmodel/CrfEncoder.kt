@@ -2,7 +2,7 @@ package com.rec.gpiv.viewmodel
 
 import com.rec.gpiv.model.CRF_RANGE
 import java.io.File
-import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.ensureActive
 import org.json.JSONObject
 
@@ -10,17 +10,23 @@ internal class CrfEncoder(private val nativeDir: String) {
     private suspend fun runTool(tool: String, args: List<String>, line: (String) -> Unit) {
         val process = ProcessBuilder(listOf("$nativeDir/libcrf$tool.so") + args)
             .redirectErrorStream(true).start()
-        val context = currentCoroutineContext()
-        try {
-            process.inputStream.bufferedReader().useLines { lines ->
-                lines.forEach {
-                    context.ensureActive()
-                    line(it)
-                }
+        suspendCancellableCoroutine<Unit> { continuation ->
+            continuation.invokeOnCancellation {
+                if (android.os.Build.VERSION.SDK_INT >= 26) process.destroyForcibly() else process.destroy()
             }
-            check(process.waitFor() == 0) { "Falha em $tool. Verifique o formato e o espaço livre." }
-        } finally {
-            process.destroy()
+            continuation.resumeWith(runCatching {
+                try {
+                    process.inputStream.bufferedReader().useLines { lines ->
+                        lines.forEach {
+                            continuation.context.ensureActive()
+                            line(it)
+                        }
+                    }
+                    check(process.waitFor() == 0) { "Falha em $tool. Verifique o formato e o espaço livre." }
+                } finally {
+                    process.destroy()
+                }
+            })
         }
     }
 

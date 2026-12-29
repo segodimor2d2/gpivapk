@@ -137,6 +137,10 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: PlayerViewModel by viewModels()
 
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* A compressão também funciona sem notificações visíveis. */ }
+
     private val openFolderLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
@@ -343,7 +347,15 @@ class MainActivity : ComponentActivity() {
                         onDeleteFile = viewModel::deleteFile,
                         onTagsEnabledChange = viewModel::setTagsEnabled,
                         onAdjustCrf = viewModel::adjustCrf,
-                        onCompress = viewModel::compressCurrentVideo,
+                        onCompress = {
+                            val starting = uiState.crfStatus != com.rec.gpiv.model.OperationStatus.RUNNING
+                            viewModel.compressCurrentVideo()
+                            if (starting && Build.VERSION.SDK_INT >= 33 &&
+                                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
                         onTestCut = viewModel::testCurrentCut,
                         onTestCopyCut = viewModel::testCurrentCopyCut,
                         onDisableABLoop = viewModel::disableABLoop,

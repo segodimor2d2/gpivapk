@@ -837,12 +837,20 @@ fun PlayerControlsOverlay(
 
                             StatusText(text = uiState.compres.toString())
 
-                            FeedbackButton(
-                                text = if (uiState.crfStatus == OperationStatus.RUNNING) "${uiState.crfProgress}%" else "CRF",
-                                status = uiState.crfStatus,
-                                enabled = uiState.filename != null && uiState.duration > 0,
-                                onClick = onCompress
-                            )
+                            if (adjustable) {
+                                FeedbackButton(
+                                    text = "CRF",
+                                    status = uiState.crfStatus,
+                                    enabled = uiState.filename != null && uiState.duration > 0,
+                                    onClick = onCompress
+                                )
+                            } else {
+                                StatusText(
+                                    text = "${uiState.crfProgress}%",
+                                    backgroundColor = Color(0xFF996600),
+                                    modifier = Modifier.clickable(onClick = onCompress)
+                                )
+                            }
 
                         }
 

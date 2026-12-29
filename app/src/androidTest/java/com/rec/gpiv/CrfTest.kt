@@ -1,5 +1,8 @@
 package com.rec.gpiv
 
+import android.net.Uri
+import com.rec.gpiv.viewmodel.ExportFiles
+import kotlinx.coroutines.CancellationException
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import androidx.test.platform.app.InstrumentationRegistry
@@ -10,6 +13,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CrfTest {
+    @Test fun cancelledExportKeepsOnlyOriginal() = runBlocking {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext
+        val folder = File(app.cacheDir, "test-${java.util.UUID.randomUUID()}")
+        check(folder.mkdir())
+        val input = File(folder, "original.mkv")
+        try {
+            instrumentation.context.assets.open("crf.mkv").use { src ->
+                input.outputStream().use { src.copyTo(it) }
+            }
+            val original = input.readBytes()
+            val error = runCatching {
+                ExportFiles(app.contentResolver, folder).exportCrf(
+                    Uri.fromFile(input), Uri.fromFile(folder), input.name, 23, app.applicationInfo.nativeLibraryDir
+                ) { throw CancellationException("Cancelar") }
+            }.exceptionOrNull()
+            assertTrue(error is CancellationException)
+            assertEquals(listOf(input), folder.listFiles()?.toList())
+            assertArrayEquals(original, input.readBytes())
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
     @Test fun videoAndPcmToAvcAndAac() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext
