@@ -172,6 +172,7 @@ fun PlayerScreen(
 
         if (controlsVisible) {
             PlayerControlsOverlay(
+                onHideControls = { controlsVisible = false },
                 uiState = uiState,
                 gestureToolState = gestureToolState,
                 onOpenVideo = onOpenVideo,

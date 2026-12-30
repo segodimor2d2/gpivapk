@@ -34,6 +34,7 @@ import com.rec.gpiv.model.OperationStatus
 
 @Composable
 fun PlayerControlsOverlay(
+    onHideControls: () -> Unit,
     uiState: PlayerUiState,
     gestureToolState: MutableState<GestureTool>,
     onOpenVideo: () -> Unit,
@@ -486,6 +487,7 @@ fun PlayerControlsOverlay(
 
                 if (controlSubRowE) {
 
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
@@ -605,20 +607,6 @@ fun PlayerControlsOverlay(
                     ) {
 
                         StatusText(
-                            text = "<",
-                            backgroundColor = if (uiState.filename?.startsWith(".") == true) Color(0x9900994C) else Color.Transparent,
-                            modifier = Modifier.clickable(onClick = onToggleFileHidden)
-                        )
-
-
-                        FeedbackButton(
-                            text = "jn",
-                            status = uiState.joinStatus,
-                            enabled = uiState.filename != null && uiState.duration > 0 && !uiState.loading,
-                            onClick = onJoinVideo
-                        )
-
-                        StatusText(
                             text = "cf",
                             modifier = Modifier.clickable(
                                 enabled = uiState.filename != null,
@@ -642,11 +630,40 @@ fun PlayerControlsOverlay(
                             )
                         )
 
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy( 10.dp, Alignment.CenterHorizontally)
+                    ) {
+
+                        StatusText(
+                            text = "<",
+                            backgroundColor = if (uiState.filename?.startsWith(".") == true) Color(0x9900994C) else Color.Transparent,
+                            modifier = Modifier.clickable(onClick = onToggleFileHidden)
+                        )
+
+                        FeedbackButton(
+                            text = "jn",
+                            status = uiState.joinStatus,
+                            enabled = uiState.filename != null && uiState.duration > 0 && !uiState.loading,
+                            onClick = onJoinVideo
+                        )
+
+                        StatusText(
+                            text = "mv",
+                            modifier = Modifier.clickable { onMoveFile() }
+                        )
+
+                        StatusText(
+                            text = "--",
+                            modifier = Modifier.clickable(onClick = onHideControls)
+                        )
+
                         StatusText(
                             text = "!",
                             modifier = Modifier.clickable(onClick = onResetSeekSettings)
                         )
-
 
                     }
 
